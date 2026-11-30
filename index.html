@@ -4,6 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4d3a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Our Winter Weekend</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;600;700&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -77,7 +81,7 @@
   .dates { margin-top: 18px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #f3dca0; font-weight: 600; }
 
   /* Language switch */
-  .langs { display: flex; justify-content: center; gap: 6px; margin: 0 0 20px; }
+  .langs { display: flex; gap: 6px; flex-wrap: wrap; }
   .langs button {
     min-width: 48px; min-height: 40px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .5px; cursor: pointer;
     border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: #fff;
@@ -95,7 +99,7 @@
   /* Sticky day bar */
   .daynav {
     position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
-    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
     background: var(--nav-bg); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
     padding: 8px 0; margin: 0 0 22px;
   }
@@ -215,6 +219,22 @@
   .stars { color: var(--gold); font-weight: 700; }
   .wine a.vv { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; padding: 0 12px; border: 2px solid var(--pine); border-radius: 10px; color: var(--pine); text-decoration: none; font-weight: 700; font-size: 13px; }
   .wine-note { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
+  .daynav a.gear b { font-size: 22px; font-family: var(--ui); }
+  .daynav a { min-width: 0; }
+  .setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+  .setrow button.act { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--pine); background: transparent; color: var(--pine); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .setmsg { font-size: 14px; color: var(--muted); }
+  .verbig { font-family: var(--display); font-size: 28px; font-weight: 700; }
+  .updatebar { position: fixed; z-index: 40; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--pine); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  :root[data-theme="dark"] .updatebar { color: #0f1a14; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .updatebar { color: #0f1a14; } }
+  .updatebar button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--gold); color: #1d2a22; font: inherit; font-weight: 700; cursor: pointer; }
+  .splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 0%, #2f7156 0%, #1f4d3a 55%, #12352a 100%); color: #fff; transition: opacity .6s ease, visibility .6s ease; }
+  .splash.gone { opacity: 0; visibility: hidden; }
+  .splash img { border-radius: 22px; animation: pop .8s ease both; }
+  .splash .sp-title { font-family: var(--display); font-weight: 700; font-size: 26px; }
+  .splash .sp-ver { font-size: 13px; letter-spacing: 2px; color: #f3dca0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
   .closing { text-align: center; background: var(--pine); color: #fff; border-radius: 24px; padding: 30px 22px; margin-top: 14px; }
   :root[data-theme="dark"] .closing { color: #0f1a14; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .closing { color: #0f1a14; } }
@@ -241,26 +261,27 @@
     .shimmer { background: none; -webkit-text-fill-color: #fff; color: #fff; }
     .moment, .moment::before, .day-head::before, .daynav a, .langs button { transition: none; }
     .day.on { animation: none; }
+    .splash img { animation: none; }
   }
 </style>
 </head>
 <body>
+<div id="splash" class="splash" role="presentation">
+  <img src="icon-192.png" width="96" height="96" alt="">
+  <div class="sp-title" id="spTitle">Our Winter Weekend</div>
+  <div class="sp-ver" id="spVer"></div>
+</div>
 <header class="hero" id="top">
   <svg class="lights" id="lights" aria-hidden="true"></svg>
-  <div class="langs" id="langsTop" role="group" aria-label="Language"></div>
   <div class="kicker" id="kicker"></div>
   <h1 id="title"></h1>
   <p id="heroP"></p>
   <div class="dates" id="dates"></div>
 </header>
 
-<main class="wrap">
-  <div class="family" aria-label="Who is coming">
-    <span>Sasha and Tania</span>
-    <span>Tomasz and Kasia</span>
-    <span>Georgi and Magda</span>
-  </div>
+<div id="updateBar" class="updatebar" hidden role="status"><span id="updateMsg"></span><button type="button" id="updateBtn"></button></div>
 
+<main class="wrap">
   <nav class="daynav" id="daynav" aria-label="Days"></nav>
 
   <div class="journey" id="journey">
@@ -276,7 +297,7 @@
 
 <footer>
   <div id="footP"></div>
-  <div class="langs light" id="langsBottom" role="group" aria-label="Language"></div>
+  <div id="footV"></div>
 </footer>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -334,6 +355,15 @@ var L_ = window.L;
                 "Zdjęcia butelek pochodzą z Vivino i ze sklepu internetowego; tam, gdzie ich brak, jest rysunek. Ceny i oceny znaleziono w internecie w listopadzie 2026, więc w winiarni mogą być inne.",
                 "Фото бутылок взяты с Vivino и из интернет-магазина; где фото нет, нарисована бутылка. Цены и рейтинги найдены в интернете в ноябре 2026 года, в винодельне они могут отличаться.",
                 "Le foto delle bottiglie vengono da Vivino e da un negozio online; dove manca la foto c'è un disegno. Prezzi e voti sono stati trovati online a novembre 2026 e in cantina possono essere diversi."),
+    settings: L("Settings", "Ustawienia", "Настройки", "Impostazioni"),
+    langTitle: L("Language", "Język", "Язык", "Lingua"),
+    verTitle: L("App version", "Wersja aplikacji", "Версия приложения", "Versione dell'app"),
+    checkBtn: L("Check for updates", "Sprawdź aktualizacje", "Проверить обновления", "Cerca aggiornamenti"),
+    checking: L("Checking...", "Sprawdzanie...", "Проверка...", "Controllo..."),
+    upToDate: L("You have the latest version.", "Masz najnowszą wersję.", "У вас последняя версия.", "Hai l'ultima versione."),
+    offline: L("Could not check. Are you online?", "Nie można sprawdzić. Czy masz internet?", "Не удалось проверить. Есть ли интернет?", "Impossibile controllare. Sei online?"),
+    newVer: L("A new version is available", "Dostępna jest nowa wersja", "Доступна новая версия", "È disponibile una nuova versione"),
+    updateBtn: L("Update", "Aktualizuj", "Обновить", "Aggiorna"),
     falstaff: L("Falstaff score", "Punkty Falstaff", "Баллы Falstaff", "Punteggio Falstaff")
   };
 
@@ -516,7 +546,7 @@ var L_ = window.L;
         { travel: true, time: L("Afternoon", "Po południu", "После обеда", "Pomeriggio"),
           h: L("Goodbye at Orio al Serio", "Pożegnanie w Orio al Serio", "Прощание в Орио-аль-Серио", "Saluti a Orio al Serio"),
           w: L("Airport", "Lotnisko", "Аэропорт", "Aeroporto"),
-          p: L("Magda's parents fly home. The rest of us drive on.", "Rodzice Magdy wracają samolotem do domu. Reszta jedzie dalej samochodami.", "Родители Магды улетают домой. Остальные едут дальше на машинах.", "I genitori di Magda tornano a casa in aereo. Gli altri proseguono in auto.") }
+          p: L("Some of us fly home from here. The rest drive on.", "Część z nas wraca stąd samolotem do domu. Reszta jedzie dalej samochodami.", "Часть из нас улетает домой отсюда. Остальные едут дальше на машинах.", "Alcuni di noi tornano a casa in aereo da qui. Gli altri proseguono in auto.") }
       ]
     }
   ];
@@ -748,19 +778,75 @@ var L_ = window.L;
     }
   }
 
-  // Language switches (top and bottom)
-  function renderLangButtons() {
-    ["langsTop", "langsBottom"].forEach(function (id) {
-      var box = document.getElementById(id);
-      box.textContent = "";
-      LANGS.forEach(function (code) {
-        var b = el("button", null, LABELS[code]);
-        b.type = "button";
-        b.setAttribute("aria-pressed", String(code === lang));
-        b.addEventListener("click", function () { setLang(code); });
-        box.appendChild(b);
-      });
+  // Settings page: language and app version
+  var VERSION = "1.1.0";
+  var settingsMsg = null;
+  function langButtons() {
+    var box = el("div", "langs light");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", T(UI.langTitle));
+    LANGS.forEach(function (code) {
+      var b = el("button", null, LABELS[code]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(code === lang));
+      b.addEventListener("click", function () { setLang(code); });
+      box.appendChild(b);
     });
+    return box;
+  }
+  function buildSettings() {
+    var sec = el("section", "day");
+    sec.id = "settings";
+    var head = el("div", "day-head");
+    head.appendChild(el("h2", null, T(UI.settings)));
+    sec.appendChild(head);
+    var c1 = el("div", "moment");
+    c1.appendChild(el("div", "time", T(UI.langTitle)));
+    c1.appendChild(langButtons());
+    sec.appendChild(c1);
+    var c2 = el("div", "moment");
+    c2.appendChild(el("div", "time", T(UI.verTitle)));
+    c2.appendChild(el("div", "verbig", "v" + VERSION));
+    var row = el("div", "setrow");
+    var btn = el("button", "act", T(UI.checkBtn));
+    btn.type = "button";
+    settingsMsg = el("span", "setmsg");
+    btn.addEventListener("click", function () {
+      settingsMsg.textContent = T(UI.checking);
+      checkUpdate(true);
+    });
+    row.appendChild(btn);
+    row.appendChild(settingsMsg);
+    c2.appendChild(row);
+    sec.appendChild(c2);
+    return sec;
+  }
+  var newVersion = null;
+  function showUpdate(v) {
+    newVersion = v;
+    document.getElementById("updateMsg").textContent = T(UI.newVer) + " (v" + v + ")";
+    var ub = document.getElementById("updateBtn");
+    ub.textContent = T(UI.updateBtn);
+    document.getElementById("updateBar").hidden = false;
+  }
+  function checkUpdate(manual) {
+    if (!window.fetch) return;
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("x"); return r.json(); })
+      .then(function (j) {
+        if (j && j.version && j.version !== VERSION) { showUpdate(j.version); if (manual && settingsMsg) settingsMsg.textContent = T(UI.newVer) + " (v" + j.version + ")"; }
+        else if (manual && settingsMsg) settingsMsg.textContent = T(UI.upToDate);
+      })
+      .catch(function () { if (manual && settingsMsg) settingsMsg.textContent = T(UI.offline); });
+  }
+  function applyUpdate() {
+    var done = function () { location.reload(); };
+    try {
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      Promise.all(jobs).then(done, done);
+    } catch (e) { done(); }
   }
   function setLang(code) {
     lang = code;
@@ -890,6 +976,15 @@ var L_ = window.L;
       a.addEventListener("click", function (e) { e.preventDefault(); selectDay(d.id, true); });
       nav.appendChild(a);
     });
+    var ga = el("a", "gear");
+    ga.href = "#settings";
+    ga.setAttribute("data-day", "settings");
+    ga.setAttribute("role", "tab");
+    ga.setAttribute("aria-label", T(UI.settings));
+    ga.appendChild(el("span", null, ""));
+    ga.appendChild(el("b", null, "\u2699"));
+    ga.addEventListener("click", function (e) { e.preventDefault(); selectDay("settings", true); });
+    nav.appendChild(ga);
 
     Object.keys(mapInst).forEach(function (k) { try { mapInst[k].remove(); } catch (e) {} });
     mapInst = {};
@@ -922,7 +1017,10 @@ var L_ = window.L;
       (WINES[d.id] || []).forEach(function (w) { sec.appendChild(buildWinery(w)); });
       root.appendChild(sec);
     });
-    renderLangButtons();
+    root.appendChild(buildSettings());
+    document.getElementById("footV").textContent = "v" + VERSION;
+    document.getElementById("updateBtn").textContent = T(UI.updateBtn);
+    if (newVersion) showUpdate(newVersion);
     collect();
     selectDay(curDay, false);
   }
@@ -1022,10 +1120,22 @@ var L_ = window.L;
 
   (function pickDay() {
     var h = (location.hash || "").slice(1);
-    if (["fri", "sat", "sun", "mon"].indexOf(h) >= 0) { curDay = h; return; }
+    if (["fri", "sat", "sun", "mon", "settings"].indexOf(h) >= 0) { curDay = h; return; }
     var now = new Date();
     if (now.getFullYear() === 2026 && now.getMonth() === 11 && now.getDate() >= 11 && now.getDate() <= 14) curDay = ["fri", "sat", "sun", "mon"][now.getDate() - 11];
   })();
+  (function splash() {
+    var sp = document.getElementById("splash");
+    document.getElementById("spVer").textContent = "v" + VERSION;
+    function hide() { sp.classList.add("gone"); }
+    sp.addEventListener("click", hide);
+    setTimeout(hide, reduce ? 700 : 1600);
+  })();
+  document.getElementById("updateBtn").addEventListener("click", applyUpdate);
+  checkUpdate(false);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkUpdate(false); });
+  setInterval(function () { checkUpdate(false); }, 30 * 60 * 1000);
+  if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
   drawLights();
   addSnow();
   renderAll();
