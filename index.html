@@ -205,6 +205,11 @@
   .wholeday:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
 
   /* Cellars and wines */
+  .ferrycols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .ferrycols h4 { margin: 0 0 6px; font-size: 13px; color: var(--pine); line-height: 1.3; }
+  .ftimes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ftimes span { background: var(--soft); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fgap { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--fg); font-size: 14px; }
   .winery h3 { margin-top: 0; }
   .wine { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: start; background: var(--soft); border-radius: 14px; padding: 12px; margin-top: 10px; }
   .bottle { width: 54px; height: 120px; }
@@ -225,6 +230,7 @@
   .setrow button.act { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--pine); background: transparent; color: var(--pine); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
   .setmsg { font-size: 14px; color: var(--muted); }
   .verbig { font-family: var(--display); font-size: 28px; font-weight: 700; }
+  [hidden] { display: none !important; }
   .updatebar { position: fixed; z-index: 40; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--pine); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
   :root[data-theme="dark"] .updatebar { color: #0f1a14; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .updatebar { color: #0f1a14; } }
@@ -355,6 +361,12 @@ var L_ = window.L;
                 "Zdjęcia butelek pochodzą z Vivino i ze sklepu internetowego; tam, gdzie ich brak, jest rysunek. Ceny i oceny znaleziono w internecie w listopadzie 2026, więc w winiarni mogą być inne.",
                 "Фото бутылок взяты с Vivino и из интернет-магазина; где фото нет, нарисована бутылка. Цены и рейтинги найдены в интернете в ноябре 2026 года, в винодельне они могут отличаться.",
                 "Le foto delle bottiglie vengono da Vivino e da un negozio online; dove manca la foto c'è un disegno. Prezzi e voti sono stati trovati online a novembre 2026 e in cantina possono essere diversi."),
+    ferryTitle: L("Ferry timetable, Sunday 13 December", "Rozkład promów, niedziela 13 grudnia", "Расписание паромов, воскресенье 13 декабря", "Orario dei traghetti, domenica 13 dicembre"),
+    ferryOut: L("Iseo to Monte Isola", "Iseo do Monte Isola", "Изео – Монте-Изола", "Iseo – Monte Isola"),
+    ferryBack: L("Monte Isola (Peschiera) to Iseo", "Monte Isola (Peschiera) do Iseo", "Монте-Изола (Пескьера) – Изео", "Monte Isola (Peschiera) – Iseo"),
+    ferryGap: L("There is no sailing to the island between 12:00 and 14:05, so plan the outward trip before noon or after 14:05.", "Między 12:00 a 14:05 nie ma rejsu na wyspę, więc płyń przed południem albo po 14:05.", "С 12:00 до 14:05 парома на остров нет, поэтому плывите до полудня или после 14:05.", "Tra le 12:00 e le 14:05 non ci sono corse per l'isola: conviene andare prima di mezzogiorno o dopo le 14:05."),
+    ferryNote: L("Winter 2026/27 timetable, Sundays and public holidays. Times can change: check with the operator, Navigazione Lago d'Iseo, +39 035 971483.", "Rozkład zimowy 2026/27, niedziele i święta. Godziny mogą się zmienić: sprawdź u przewoźnika, Navigazione Lago d'Iseo, +39 035 971483.", "Зимнее расписание 2026/27, воскресенья и праздники. Время может измениться: уточните у перевозчика, Navigazione Lago d'Iseo, +39 035 971483.", "Orario invernale 2026/27, domeniche e festivi. Gli orari possono cambiare: verifica con la compagnia, Navigazione Lago d'Iseo, +39 035 971483."),
+    ferryPdf: L("Open the official timetable (PDF)", "Otwórz oficjalny rozkład (PDF)", "Открыть официальное расписание (PDF)", "Apri l'orario ufficiale (PDF)"),
     settings: L("Settings", "Ustawienia", "Настройки", "Impostazioni"),
     langTitle: L("Language", "Język", "Язык", "Lingua"),
     verTitle: L("App version", "Wersja aplikacji", "Версия приложения", "Versione dell'app"),
@@ -779,7 +791,7 @@ var L_ = window.L;
   }
 
   // Settings page: language and app version
-  var VERSION = "1.1.0";
+  var VERSION = "1.2.0";
   var settingsMsg = null;
   function langButtons() {
     var box = el("div", "langs light");
@@ -1014,6 +1026,7 @@ var L_ = window.L;
         });
         sec.appendChild(card);
       });
+      if (d.id === "sun") sec.appendChild(buildFerry());
       (WINES[d.id] || []).forEach(function (w) { sec.appendChild(buildWinery(w)); });
       root.appendChild(sec);
     });
@@ -1023,6 +1036,30 @@ var L_ = window.L;
     if (newVersion) showUpdate(newVersion);
     collect();
     selectDay(curDay, false);
+  }
+
+  var FERRY_OUT = ["08:25","09:30","10:00","11:00","11:25","12:00","14:05","14:30","15:00","15:55","16:30","16:50"];
+  var FERRY_BACK = ["09:25","10:23","10:57","11:23","12:25","12:47","14:32","15:27","15:50","16:18","17:13","17:55"];
+  function buildFerry() {
+    var card = el("div", "moment ferrycard");
+    card.appendChild(el("div", "time", T(UI.ferryTitle)));
+    var cols = el("div", "ferrycols");
+    [[UI.ferryOut, FERRY_OUT], [UI.ferryBack, FERRY_BACK]].forEach(function (c) {
+      var col = el("div");
+      col.appendChild(el("h4", null, T(c[0])));
+      var box = el("div", "ftimes");
+      c[1].forEach(function (t) { box.appendChild(el("span", null, t)); });
+      col.appendChild(box);
+      cols.appendChild(col);
+    });
+    card.appendChild(cols);
+    card.appendChild(el("p", "fgap", T(UI.ferryGap)));
+    card.appendChild(el("p", "map-note", T(UI.ferryNote)));
+    var a = el("a", "wholeday", T(UI.ferryPdf));
+    a.href = "https://www.navigazionelagoiseo.it/wp-content/uploads/2026/09/NLI_2026_orari_ita_inverno.pdf";
+    a.target = "_blank"; a.rel = "noopener";
+    card.appendChild(a);
+    return card;
   }
 
   function bottleSvg() {
