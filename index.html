@@ -1,0 +1,1185 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1f4d3a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>Our Winter Weekend</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<style>
+  /* Layout: hero with a string of lights, a sticky day bar, then one continuous journey line that lights up as you scroll. Each day opens with a schematic map and drive buttons. Palette: pine, cranberry, gold on cream. */
+  :root {
+    --bg: #fbf7ef; --fg: #1d2a22; --muted: #5f6b62; --card: #ffffff; --line: #e3dccb;
+    --pine: #1f4d3a; --red: #9c2a2a; --gold: #c99a3b; --gold-soft: #f0dca8; --soft: #f1ebdc;
+    --water: #3c78b4; --map-bg: #eef3ea;
+    --nav-bg: rgba(251, 247, 239, .94);
+    --display: "Fraunces", Georgia, "Iowan Old Style", serif;
+    --ui: "Inter", -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #13201a; --fg: #eef0e8; --muted: #aab5ac; --card: #1b2b23; --line: #2d4037;
+      --pine: #7fc29b; --red: #e08a8a; --gold: #e7bd6a; --gold-soft: #5a4a20; --soft: #203229;
+      --water: #7fb2e0; --map-bg: #172a21;
+      --nav-bg: rgba(19, 32, 26, .94);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #13201a; --fg: #eef0e8; --muted: #aab5ac; --card: #1b2b23; --line: #2d4037;
+    --pine: #7fc29b; --red: #e08a8a; --gold: #e7bd6a; --gold-soft: #5a4a20; --soft: #203229;
+    --water: #7fb2e0; --map-bg: #172a21;
+    --nav-bg: rgba(19, 32, 26, .94);
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 17px/1.6 var(--ui);
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-bottom: 48px;
+  }
+  /* Paints the strip under the phone's status bar once the hero has scrolled away. */
+  body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bg); opacity: 0; }
+  body.past-hero::before { opacity: 1; }
+  .wrap { max-width: 720px; margin: 0 auto; }
+  a { color: inherit; }
+
+  /* Hero */
+  .hero {
+    position: relative; overflow: hidden; text-align: center; color: #fff;
+    margin-left: calc(-1 * max(16px, env(safe-area-inset-left, 0px)));
+    margin-right: calc(-1 * max(16px, env(safe-area-inset-right, 0px)));
+    margin-top: calc(-1 * env(safe-area-inset-top, 0px));
+    padding: calc(env(safe-area-inset-top, 0px) + 74px) max(20px, env(safe-area-inset-left, 0px)) 52px;
+    border-radius: 0 0 32px 32px;
+    background: radial-gradient(ellipse at 50% 0%, #2f7156 0%, #1f4d3a 55%, #12352a 100%);
+  }
+  .lights { position: absolute; left: 0; top: calc(env(safe-area-inset-top, 0px) + 4px); width: 100%; height: 52px; pointer-events: none; }
+  .lights path { fill: none; stroke: rgba(255,255,255,.35); stroke-width: 1.5; }
+  .bulb { animation: twinkle 2.6s ease-in-out infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes twinkle { 0%, 100% { opacity: .5; transform: scale(.88); } 50% { opacity: 1; transform: scale(1.12); } }
+  .flake { position: absolute; top: -14px; color: #fff; opacity: .75; pointer-events: none; animation: snowfall linear infinite; will-change: transform; }
+  @keyframes snowfall { from { transform: translate3d(0, -10px, 0); } to { transform: translate3d(var(--dx, 20px), var(--fall, 420px), 0); } }
+  .kicker { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: #f3dca0; font-weight: 600; }
+  .hero h1 { font-family: var(--display); font-weight: 700; font-size: clamp(34px, 9.5vw, 56px); line-height: 1.05; margin: 12px 0 14px; text-wrap: balance; }
+  .shimmer {
+    background: linear-gradient(100deg, #ffffff 38%, #f3dca0 50%, #ffffff 62%) 0 0 / 250% 100%;
+    -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; color: transparent;
+    animation: shimmer 7s ease-in-out infinite;
+  }
+  @keyframes shimmer { 0%, 55% { background-position: 100% 0; } 100% { background-position: -100% 0; } }
+  .hero p { margin: 0 auto; max-width: 480px; opacity: .93; font-size: 17px; }
+  .dates { margin-top: 18px; font-size: 13px; letter-spacing: 1.5px; text-transform: uppercase; color: #f3dca0; font-weight: 600; }
+
+  /* Language switch */
+  .langs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .langs button {
+    min-width: 48px; min-height: 40px; padding: 0 12px; border-radius: 999px; font: inherit; font-size: 13px; font-weight: 700; letter-spacing: .5px; cursor: pointer;
+    border: 1px solid rgba(255,255,255,.45); background: rgba(255,255,255,.08); color: #fff;
+    transition: background .3s ease, color .3s ease;
+  }
+  .langs button[aria-pressed="true"] { background: #f3dca0; color: #1d2a22; border-color: #f3dca0; }
+  .langs.light button { border-color: var(--line); background: var(--card); color: var(--fg); }
+  .langs.light button[aria-pressed="true"] { background: var(--pine); color: #fff; border-color: var(--pine); }
+  .langs button:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* Who is coming */
+  .family { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin: 26px 0 8px; }
+  .family span { background: var(--card); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; font-size: 15px; }
+
+  /* Sticky day bar */
+  .daynav {
+    position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+    display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px;
+    background: var(--nav-bg); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+    padding: 8px 0; margin: 0 0 22px;
+  }
+  .daynav a {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 52px;
+    border-radius: 14px; text-decoration: none; color: var(--muted); border: 1px solid transparent;
+    font-size: 12px; font-weight: 600; letter-spacing: .5px; text-transform: uppercase;
+    transition: background .35s ease, color .35s ease;
+  }
+  .daynav a b { font-family: var(--display); font-size: 20px; letter-spacing: 0; color: inherit; line-height: 1.1; }
+  .daynav a.active { background: var(--pine); color: #fff; }
+  :root[data-theme="dark"] .daynav a.active { color: #0f1a14; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .daynav a.active { color: #0f1a14; } }
+  .daynav a:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* Journey line that fills as you scroll */
+  .journey { position: relative; padding-left: 38px; }
+  .journey::before { content: ""; position: absolute; left: 11px; top: 10px; bottom: 10px; width: 3px; background: var(--line); border-radius: 2px; }
+  .progress { position: absolute; left: 11px; top: 10px; width: 3px; height: 0; border-radius: 2px; background: linear-gradient(var(--gold), var(--red)); }
+  .progress::after {
+    content: ""; position: absolute; left: -6px; bottom: -8px; width: 15px; height: 15px; border-radius: 50%;
+    background: var(--gold); box-shadow: 0 0 0 4px var(--gold-soft), 0 0 18px 4px var(--gold);
+    animation: halo 2.4s ease-in-out infinite;
+  }
+  @keyframes halo { 0%, 100% { box-shadow: 0 0 0 4px var(--gold-soft), 0 0 12px 2px var(--gold); } 50% { box-shadow: 0 0 0 7px var(--gold-soft), 0 0 22px 6px var(--gold); } }
+
+  .day { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 74px); margin: 0 0 30px; display: none; }
+  .day.on { display: block; animation: fadein .5s ease both; }
+  @keyframes fadein { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+  .day-head { position: relative; margin-bottom: 14px; }
+  .day-head::before {
+    content: ""; position: absolute; left: -35px; top: 9px; width: 18px; height: 18px; border-radius: 50%;
+    background: var(--bg); border: 3px solid var(--line); transition: background .5s ease, border-color .5s ease, box-shadow .6s ease;
+  }
+  .day-head.lit::before { background: var(--red); border-color: var(--gold); box-shadow: 0 0 0 5px var(--gold-soft); }
+  .day-head .label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; color: var(--red); font-weight: 700; }
+  .day-head h2 { font-family: var(--display); font-weight: 700; margin: 2px 0 0; font-size: clamp(24px, 6vw, 30px); line-height: 1.15; text-wrap: balance; }
+  .day-head p { margin: 6px 0 0; color: var(--muted); }
+
+  .moment {
+    position: relative; background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px 18px; margin: 0 0 12px;
+    transition: border-color .6s ease, box-shadow .6s ease, transform .25s ease;
+  }
+  .moment::before {
+    content: ""; position: absolute; left: -32px; top: 22px; width: 12px; height: 12px; border-radius: 50%;
+    background: var(--line); border: 3px solid var(--bg); transition: background .5s ease, box-shadow .6s ease, transform .5s ease;
+  }
+  .moment.lit { border-color: var(--gold-soft); }
+  .moment.lit::before { background: var(--gold); box-shadow: 0 0 0 4px var(--gold-soft); transform: scale(1.15); }
+  .moment:active { transform: scale(.992); }
+  .time { font-size: 12px; font-weight: 700; color: var(--pine); letter-spacing: 1px; text-transform: uppercase; font-variant-numeric: tabular-nums; }
+  .moment h3 { font-family: var(--display); font-weight: 700; margin: 3px 0 4px; font-size: 21px; line-height: 1.25; text-wrap: balance; }
+  .where { font-size: 14px; color: var(--muted); margin: 0 0 6px; }
+  .moment p { margin: 0 0 6px; }
+  .moment.travel { background: var(--soft); border-style: dashed; padding: 13px 16px; }
+  .moment.travel h3 { font-size: 18px; }
+
+  .fact { position: relative; background: var(--soft); border-radius: 12px; padding: 11px 14px 11px 40px; margin-top: 10px; font-size: 15px; overflow: hidden; }
+  .fact::before { content: "\2726"; position: absolute; left: 13px; top: 10px; font-size: 16px; color: var(--gold); animation: sparkle 3.2s ease-in-out infinite; transform-origin: center; }
+  @keyframes sparkle { 0%, 100% { transform: rotate(0deg) scale(1); opacity: .8; } 50% { transform: rotate(90deg) scale(1.25); opacity: 1; } }
+  .fact b { display: block; font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--pine); }
+  .fact span { display: block; margin-top: 2px; }
+
+  /* Day map and drive buttons */
+  .mapcard { padding: 14px 14px 12px; }
+  .mapcard h3 { margin-top: 0; }
+  .map { width: 100%; height: 300px; display: block; z-index: 0; background: var(--map-bg); border-radius: 14px; border: 1px solid var(--line); }
+  .map .grid { stroke: var(--line); stroke-width: 1; opacity: .6; }
+  .map .drive { fill: none; stroke: var(--red); stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
+  .map .walk { fill: none; stroke: var(--pine); stroke-width: 2.5; stroke-dasharray: 2 6; stroke-linecap: round; }
+  .map .ferry { fill: none; stroke: var(--water); stroke-width: 2.5; stroke-dasharray: 1 5; stroke-linecap: round; }
+  .map .pin { fill: var(--pine); stroke: var(--card); stroke-width: 3; }
+  .map .pin.base { fill: var(--red); }
+  .map .plabel { fill: var(--fg); stroke: var(--map-bg); stroke-width: 4; paint-order: stroke; font: 600 12px var(--ui); }
+  .map .rider { fill: var(--gold); stroke: var(--card); stroke-width: 2; }
+  .map .north { fill: var(--muted); font: 700 10px var(--ui); }
+  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 2px 4px; font-size: 12px; color: var(--muted); }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { display: inline-block; width: 22px; height: 0; border-top: 3px solid var(--red); border-radius: 2px; }
+  .legend i.w { border-top: 3px dotted var(--pine); }
+  .legend i.f { border-top: 3px dotted var(--water); }
+  .legend i.b { width: 12px; height: 12px; border: 0; background: var(--red); border-radius: 50%; }
+  .map-note { font-size: 12px; color: var(--muted); margin: 0 2px 8px; }
+  .legs { display: grid; gap: 8px; margin-top: 8px; }
+  .leg { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: center; background: var(--soft); border-radius: 12px; padding: 10px 12px; }
+  .leg .lt { font-weight: 600; font-size: 15px; }
+  .leg .ln { font-size: 13px; color: var(--muted); }
+  .leg .ln b { color: var(--pine); font-weight: 700; }
+  .leg .lnote { grid-column: 1 / -1; font-size: 12.5px; color: var(--muted); }
+  .leg a.btn {
+    grid-row: 1 / span 2; grid-column: 2; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px;
+    background: var(--pine); color: #fff; border-radius: 12px; text-decoration: none; font-weight: 700; font-size: 14px; white-space: nowrap;
+  }
+  .leg a.btn.walkbtn { background: transparent; color: var(--pine); border: 2px solid var(--pine); }
+  :root[data-theme="dark"] .leg a.btn:not(.walkbtn) { color: #0f1a14; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .leg a.btn:not(.walkbtn) { color: #0f1a14; } }
+  .leg a.btn:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+  .wholeday {
+    display: flex; align-items: center; justify-content: center; min-height: 46px; margin-top: 10px; border-radius: 12px;
+    border: 1px dashed var(--pine); color: var(--pine); text-decoration: none; font-weight: 700; font-size: 14px; text-align: center; padding: 8px 12px;
+  }
+  .wholeday:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
+  /* Cellars and wines */
+  .ferrycols { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+  .ferrycols h4 { margin: 0 0 6px; font-size: 13px; color: var(--pine); line-height: 1.3; }
+  .ftimes { display: flex; flex-wrap: wrap; gap: 6px; }
+  .ftimes span { background: var(--soft); border-radius: 8px; padding: 4px 8px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fgap { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: var(--gold-soft); color: var(--fg); font-size: 14px; }
+  .winery h3 { margin-top: 0; }
+  .wine { display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: start; background: var(--soft); border-radius: 14px; padding: 12px; margin-top: 10px; }
+  .bottle { width: 54px; height: 120px; }
+  .photo { width: 54px; height: 120px; object-fit: contain; background: #fff; border-radius: 8px; }
+  .bottle .glass { fill: var(--pine); }
+  .bottle .label { fill: var(--gold-soft); }
+  .bottle .foil { fill: var(--gold); }
+  .wine .wn { font-weight: 700; font-size: 16px; line-height: 1.3; }
+  .wine .wt { font-size: 13px; color: var(--muted); margin: 2px 0 6px; }
+  .wine .row { font-size: 14px; margin: 2px 0; }
+  .wine .row b { color: var(--pine); }
+  .stars { color: var(--gold); font-weight: 700; }
+  .wine a.vv { display: inline-flex; align-items: center; min-height: 40px; margin-top: 6px; padding: 0 12px; border: 2px solid var(--pine); border-radius: 10px; color: var(--pine); text-decoration: none; font-weight: 700; font-size: 13px; }
+  .wine-note { font-size: 12px; color: var(--muted); margin: 10px 2px 0; }
+  .daynav a.gear b { font-size: 22px; font-family: var(--ui); }
+  .daynav a { min-width: 0; }
+  .setrow { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 6px; }
+  .setrow button.act { min-height: 44px; padding: 0 16px; border-radius: 12px; border: 2px solid var(--pine); background: transparent; color: var(--pine); font: inherit; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .setmsg { font-size: 14px; color: var(--muted); }
+  .verbig { font-family: var(--display); font-size: 28px; font-weight: 700; }
+  [hidden] { display: none !important; }
+  .updatebar { position: fixed; z-index: 40; left: max(12px, env(safe-area-inset-left, 0px)); right: max(12px, env(safe-area-inset-right, 0px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border-radius: 16px; background: var(--pine); color: #fff; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
+  :root[data-theme="dark"] .updatebar { color: #0f1a14; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .updatebar { color: #0f1a14; } }
+  .updatebar button { min-height: 40px; padding: 0 16px; border-radius: 10px; border: 0; background: var(--gold); color: #1d2a22; font: inherit; font-weight: 700; cursor: pointer; }
+  .splash { position: fixed; inset: 0; z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; background: radial-gradient(ellipse at 50% 0%, #2f7156 0%, #1f4d3a 55%, #12352a 100%); color: #fff; transition: opacity .6s ease, visibility .6s ease; }
+  .splash.gone { opacity: 0; visibility: hidden; }
+  .splash img { border-radius: 22px; animation: pop .8s ease both; }
+  .splash .sp-title { font-family: var(--display); font-weight: 700; font-size: 26px; }
+  .splash .sp-ver { font-size: 13px; letter-spacing: 2px; color: #f3dca0; font-weight: 600; font-variant-numeric: tabular-nums; }
+  @keyframes pop { from { transform: scale(.7); opacity: 0; } to { transform: none; opacity: 1; } }
+  .closing { text-align: center; background: var(--pine); color: #fff; border-radius: 24px; padding: 30px 22px; margin-top: 14px; }
+  :root[data-theme="dark"] .closing { color: #0f1a14; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .closing { color: #0f1a14; } }
+  .closing h2 { font-family: var(--display); margin: 0 0 8px; font-size: 26px; }
+  .closing p { margin: 0 auto; max-width: 480px; }
+  footer { text-align: center; color: var(--muted); font-size: 13px; margin-top: 26px; }
+  footer .langs { margin-top: 14px; }
+
+  @media (max-width: 480px) {
+    body { font-size: 16.5px; }
+    .journey { padding-left: 30px; }
+    .journey::before, .progress { left: 8px; }
+    .day-head::before { left: -31px; }
+    .moment::before { left: -28px; }
+    .moment { padding: 15px 16px; }
+    .mapcard { padding: 12px 12px 10px; }
+    .leg { grid-template-columns: 1fr; }
+    .leg a.btn { grid-row: auto; grid-column: 1; width: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    .bulb, .flake, .shimmer, .progress::after, .fact::before { animation: none !important; }
+    .flake { display: none; }
+    .shimmer { background: none; -webkit-text-fill-color: #fff; color: #fff; }
+    .moment, .moment::before, .day-head::before, .daynav a, .langs button { transition: none; }
+    .day.on { animation: none; }
+    .splash img { animation: none; }
+  }
+</style>
+</head>
+<body>
+<div id="splash" class="splash" role="presentation">
+  <img src="icon-192.png" width="96" height="96" alt="">
+  <div class="sp-title" id="spTitle">Our Winter Weekend</div>
+  <div class="sp-ver" id="spVer"></div>
+</div>
+<header class="hero" id="top">
+  <svg class="lights" id="lights" aria-hidden="true"></svg>
+  <div class="kicker" id="kicker"></div>
+  <h1 id="title"></h1>
+  <p id="heroP"></p>
+  <div class="dates" id="dates"></div>
+</header>
+
+<div id="updateBar" class="updatebar" hidden role="status"><span id="updateMsg"></span><button type="button" id="updateBtn"></button></div>
+
+<main class="wrap">
+  <nav class="daynav" id="daynav" aria-label="Days"></nav>
+
+  <div class="journey" id="journey">
+    <div class="progress" id="progress" aria-hidden="true"></div>
+    <div id="days"></div>
+  </div>
+
+  <section class="closing">
+    <h2 id="closeH"></h2>
+    <p id="closeP"></p>
+  </section>
+</main>
+
+<footer>
+  <div id="footP"></div>
+  <div id="footV"></div>
+</footer>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+var L_ = window.L;
+(function () {
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var NS = "http://www.w3.org/2000/svg";
+  function L(en, pl, ru, it) { return { en: en, pl: pl, ru: ru, it: it }; }
+  var LANGS = ["en", "pl", "ru", "it"];
+  var LABELS = { en: "EN", pl: "PL", ru: "RU", it: "IT" };
+  var HTML_LANG = { en: "en", pl: "pl", ru: "ru", it: "it" };
+
+  // Interface strings
+  var UI = {
+    kicker: L("Winter in the hills", "Zima wśród wzgórz", "Зима среди холмов", "Inverno tra le colline"),
+    titlePre: L("Our ", "Nasz ", "Наши ", "Il nostro "),
+    titleMid: L("Winter", "zimowy", "зимние", "weekend"),
+    titlePost: L(" Weekend", " weekend", " выходные", " invernale"),
+    heroP: L("Three days around the lakes and vineyards of Franciacorta and Bergamo, together.",
+             "Trzy dni wśród jezior i winnic Franciacorty i Bergamo, razem.",
+             "Три дня среди озёр и виноградников Франчакорты и Бергамо, все вместе.",
+             "Tre giorni tra laghi e vigneti della Franciacorta e di Bergamo, tutti insieme."),
+    dates: L("Friday to Monday, Day 1 to Day 4", "Od piątku do poniedziałku, dzień 1–4", "С пятницы по понедельник, день 1–4", "Da venerdì a lunedì, giorno 1–4"),
+    closeH: L("Thank you for coming", "Dziękujemy, że jesteście", "Спасибо, что приехали", "Grazie di essere venuti"),
+    closeP: L("Three days, two families and one table. We hope to see you all again soon.",
+              "Trzy dni, dwie rodziny i jeden stół. Mamy nadzieję, że wkrótce znów się zobaczymy.",
+              "Три дня, две семьи и один стол. Надеемся скоро увидеться снова.",
+              "Tre giorni, due famiglie e una sola tavola. Speriamo di rivederci presto."),
+    foot: L("Times are approximate. Facts are general and may change.",
+            "Godziny są orientacyjne. Ciekawostki mają charakter ogólny i mogą się zmienić.",
+            "Время указано приблизительно. Факты общие и могут измениться.",
+            "Gli orari sono indicativi. Le curiosità sono generali e possono cambiare."),
+    fact: L("Fun fact", "Ciekawostka", "Интересный факт", "Lo sapevi che"),
+    mapTitle: L("Where we go today", "Dokąd jedziemy dzisiaj", "Куда мы едем сегодня", "Dove andiamo oggi"),
+    mapNote: L("Map data from OpenStreetMap. Red lines are drives, dotted lines are walks and the ferry.", "Dane mapy z OpenStreetMap. Czerwone linie to przejazdy, kropkowane to spacery i prom.", "Данные карты OpenStreetMap. Красные линии — поездки на машине, пунктир — прогулки и паром.", "Dati della mappa da OpenStreetMap. Le linee rosse sono i tragitti in auto, i puntini sono le camminate e il traghetto."),
+    legDrive: L("Drive", "Jazda", "Машина", "Auto"),
+    legWalk: L("Walk", "Spacer", "Пешком", "A piedi"),
+    legFerry: L("Ferry", "Prom", "Паром", "Traghetto"),
+    legBase: L("Base", "Baza", "База", "Base"),
+    driveBtn: L("Drive there", "Jedź tam", "Поехать", "Vai in auto"),
+    walkBtn: L("Walk there", "Idź pieszo", "Пойти пешком", "Vai a piedi"),
+    whole: L("Open the day's drives in Google Maps", "Otwórz trasy dnia w Mapach Google", "Открыть маршруты дня в Google Картах", "Apri i tragitti del giorno in Google Maps"),
+    parking: L("Parking", "Parking", "Парковка", "Parcheggio"),
+    dest: L("Destination", "Cel", "Пункт назначения", "Destinazione"),
+    navLabel: L("Days", "Dni", "Дни", "Giorni"),
+    cellars: L("The cellars and their wines", "Winiarnie i ich wina", "Винодельни и их вина", "Le cantine e i loro vini"),
+    price: L("Price", "Cena", "Цена", "Prezzo"),
+    rating: L("Vivino rating", "Ocena Vivino", "Рейтинг Vivino", "Voto Vivino"),
+    noRating: L("not found", "nie znaleziono", "не найден", "non trovato"),
+    noPrice: L("not found", "nie znaleziono", "не найдена", "non trovato"),
+    ratingsWord: L("ratings", "ocen", "оценок", "valutazioni"),
+    seeVivino: L("Look on Vivino", "Zobacz na Vivino", "Смотреть на Vivino", "Cerca su Vivino"),
+    wineNote: L("Bottle photos come from Vivino and from an online shop; a drawing shows where there is none. Prices and ratings were found online in November 2026, so they may differ at the cellar.",
+                "Zdjęcia butelek pochodzą z Vivino i ze sklepu internetowego; tam, gdzie ich brak, jest rysunek. Ceny i oceny znaleziono w internecie w listopadzie 2026, więc w winiarni mogą być inne.",
+                "Фото бутылок взяты с Vivino и из интернет-магазина; где фото нет, нарисована бутылка. Цены и рейтинги найдены в интернете в ноябре 2026 года, в винодельне они могут отличаться.",
+                "Le foto delle bottiglie vengono da Vivino e da un negozio online; dove manca la foto c'è un disegno. Prezzi e voti sono stati trovati online a novembre 2026 e in cantina possono essere diversi."),
+    ferryTitle: L("Ferry timetable, Sunday – Day 3", "Rozkład promów, niedziela – dzień 3", "Расписание паромов, воскресенье – день 3", "Orario dei traghetti, domenica – giorno 3"),
+    ferryOut: L("Iseo to Monte Isola", "Iseo do Monte Isola", "Изео – Монте-Изола", "Iseo – Monte Isola"),
+    ferryBack: L("Monte Isola (Peschiera) to Iseo", "Monte Isola (Peschiera) do Iseo", "Монте-Изола (Пескьера) – Изео", "Monte Isola (Peschiera) – Iseo"),
+    ferryGap: L("There is no sailing to the island between 12:00 and 14:05, so plan the outward trip before noon or after 14:05.", "Między 12:00 a 14:05 nie ma rejsu na wyspę, więc płyń przed południem albo po 14:05.", "С 12:00 до 14:05 парома на остров нет, поэтому плывите до полудня или после 14:05.", "Tra le 12:00 e le 14:05 non ci sono corse per l'isola: conviene andare prima di mezzogiorno o dopo le 14:05."),
+    ferryNote: L("Winter 2026/27 timetable, Sundays and public holidays. Times can change: check with the operator, Navigazione Lago d'Iseo, +39 035 971483.", "Rozkład zimowy 2026/27, niedziele i święta. Godziny mogą się zmienić: sprawdź u przewoźnika, Navigazione Lago d'Iseo, +39 035 971483.", "Зимнее расписание 2026/27, воскресенья и праздники. Время может измениться: уточните у перевозчика, Navigazione Lago d'Iseo, +39 035 971483.", "Orario invernale 2026/27, domeniche e festivi. Gli orari possono cambiare: verifica con la compagnia, Navigazione Lago d'Iseo, +39 035 971483."),
+    ferryPdf: L("Open the official timetable (PDF)", "Otwórz oficjalny rozkład (PDF)", "Открыть официальное расписание (PDF)", "Apri l'orario ufficiale (PDF)"),
+    settings: L("Settings", "Ustawienia", "Настройки", "Impostazioni"),
+    langTitle: L("Language", "Język", "Язык", "Lingua"),
+    verTitle: L("App version", "Wersja aplikacji", "Версия приложения", "Versione dell'app"),
+    checkBtn: L("Check for updates", "Sprawdź aktualizacje", "Проверить обновления", "Cerca aggiornamenti"),
+    checking: L("Checking...", "Sprawdzanie...", "Проверка...", "Controllo..."),
+    upToDate: L("You have the latest version.", "Masz najnowszą wersję.", "У вас последняя версия.", "Hai l'ultima versione."),
+    offline: L("Could not check. Are you online?", "Nie można sprawdzić. Czy masz internet?", "Не удалось проверить. Есть ли интернет?", "Impossibile controllare. Sei online?"),
+    newVer: L("A new version is available", "Dostępna jest nowa wersja", "Доступна новая версия", "È disponibile una nuova versione"),
+    updateBtn: L("Update", "Aktualizuj", "Обновить", "Aggiorna"),
+    falstaff: L("Falstaff score", "Punkty Falstaff", "Баллы Falstaff", "Punteggio Falstaff")
+  };
+
+  // Places: coordinates are used to draw the schematic maps.
+  var P = {
+    solive:  { name: "Solive", lat: 45.6212, lng: 9.9884, base: true },
+    orio:    { name: "Orio al Serio", lat: 45.6690, lng: 9.7074 },
+    sarnico: { name: "Sarnico", lat: 45.6706, lng: 9.9623 },
+    barisei: { name: "I Barisei", lat: 45.6086, lng: 9.9822 },
+    monzio:  { name: "Monzio Compagnoni", lat: 45.6205, lng: 9.9811 },
+    iseo:    { name: "Iseo", lat: 45.6576, lng: 10.0484 },
+    isola:   { name: "Monte Isola", lat: 45.6951, lng: 10.0940 },
+    brescia: { name: "Brescia", lat: 45.5381, lng: 10.2192 },
+    bergamo: { name: "Bergamo", lat: 45.6974, lng: 9.6680 }
+  };
+
+  var SOLIVE_ID = "ChIJEV9nvAdmgUcRtCJ2y8B3M-Y";
+  var DAYS = [
+    {
+      id: "fri", nav: L("Fri", "Pt", "Пт", "Ven"), num: "11",
+      label: L("Friday – Day 1", "Piątek – dzień 1", "Пятница – день 1", "Venerdì – giorno 1"),
+      title: L("Arrival", "Przyjazd", "Приезд", "Arrivo"),
+      sub: L("A quiet evening to settle in.", "Spokojny wieczór na zadomowienie się.", "Тихий вечер, чтобы освоиться.", "Una serata tranquilla per sistemarsi."),
+      map: { pins: [["orio", "l"], ["solive", "r"]], segs: [["orio", "solive", "drive"]], ride: ["orio", "solive"],
+             whole: ["45.6690,9.7074", "45.6212,9.9884"] },
+      legs: [
+        { mode: "driving", label: L("Pick-up at the airport", "Odbiór na lotnisku", "Встреча в аэропорту", "Ritiro in aeroporto"), kind: "dest",
+          name: "Il Caravaggio International Airport", id: "ChIJDYMynm9QgUcRggAD8frHdwE", note: null },
+        { mode: "driving", label: L("To Solive", "Do Solive", "В Solive", "A Solive"), kind: "dest",
+          name: "Cantina Solive, Via Calvarole 15, Corte Franca", id: SOLIVE_ID, note: null }
+      ],
+      moments: [
+        { travel: true, time: L("Afternoon", "Popołudnie", "После обеда", "Pomeriggio"),
+          h: L("Journeys to the hills", "Droga w stronę wzgórz", "Дорога к холмам", "Il viaggio verso le colline"),
+          w: L("From Homebase CH, Parents IT's home and Orio al Serio (Parents PL)", "Z Homebase CH, z domu Parents IT i z Orio al Serio (Parents PL)", "Из Homebase CH, из дома Parents IT и из Орио-аль-Серио (Parents PL)", "Da Homebase CH, da casa dei Parents IT e da Orio al Serio (Parents PL)") },
+        { time: L("Evening", "Wieczór", "Вечер", "Sera"),
+          h: L("Hello, and welcome", "Witajcie!", "Здравствуйте и добро пожаловать", "Benvenuti!"),
+          w: L("Solive, Corte Franca", "Solive, Corte Franca", "Solive, Корте-Франка", "Solive, Corte Franca"),
+          p: L("Everyone meets at the farm for the first time as a family.", "Wszyscy spotykamy się na farmie, po raz pierwszy jako jedna rodzina.", "Все встречаются на ферме и впервые собираются вместе как одна семья.", "Ci si ritrova tutti alla cascina, per la prima volta come un'unica famiglia.") }
+      ]
+    },
+    {
+      id: "sat", nav: L("Sat", "Sob", "Сб", "Sab"), num: "12",
+      label: L("Saturday – Day 2", "Sobota – dzień 2", "Суббота – день 2", "Sabato – giorno 2"),
+      title: L("Lake, cellars and a family dinner", "Jezioro, piwnice i rodzinna kolacja", "Озеро, погреба и семейный ужин", "Lago, cantine e una cena in famiglia"),
+      sub: L("A morning by the water, then the tastings, then dinner together.", "Poranek nad wodą, potem degustacje i wspólna kolacja.", "Утро у воды, затем дегустации и ужин вместе.", "Una mattina sull'acqua, poi le degustazioni e la cena tutti insieme."),
+      map: { pins: [["solive", "r"], ["sarnico", "r"], ["barisei", "r"], ["monzio", "l"]],
+             segs: [["solive", "sarnico", "drive"], ["solive", "barisei", "walk"], ["barisei", "monzio", "walk"], ["monzio", "solive", "walk"]],
+             ride: ["solive", "sarnico", "solive"],
+             whole: ["45.6212,9.9884", "45.6706,9.9623", "45.6212,9.9884"] },
+      legs: [
+        { mode: "driving", label: L("To Sarnico", "Do Sarnico", "В Сарнико", "A Sarnico"), kind: "park",
+          name: "Parcheggio Della Posta, Sarnico", id: "ChIJ83vP4-JmgUcRnnwpftrUwfA",
+          note: L("Free according to reviews, about a 5-minute walk from the lake.", "Według opinii bezpłatny, około 5 minut pieszo od jeziora.", "По отзывам, бесплатная, около 5 минут пешком до озера.", "Gratuito secondo le recensioni, a circa 5 minuti a piedi dal lago.") },
+        { mode: "walking", label: L("Lunch at Napoli nel Cuore", "Obiad w Napoli nel Cuore", "Обед в Napoli nel Cuore", "Pranzo da Napoli nel Cuore"), kind: "dest",
+          name: "Napoli nel Cuore, Piazza Oliva Besenzoni 1, Sarnico", id: "ChIJLcsGIq1ngUcROgH3RW2BAHM", note: null },
+        { mode: "driving", label: L("Back to Solive", "Z powrotem do Solive", "Обратно в Solive", "Di nuovo a Solive"), kind: "dest",
+          name: "Cantina Solive, Via Calvarole 15, Corte Franca", id: SOLIVE_ID,
+          note: L("Park the cars here for the evening.", "Tu zostawiamy samochody na wieczór.", "Здесь оставляем машины на вечер.", "Qui si lasciano le auto per la sera.") },
+        { mode: "walking", label: L("Walk to I Barisei", "Pieszo do I Barisei", "Пешком в I Barisei", "A piedi ai Barisei"), kind: "dest",
+          name: "Cantina I Barisei, Via Bellavista 1/A, Erbusco", id: "ChIJD0Jt0lNpgUcR6LE2SUkm-tI",
+          note: L("About 1.5 km, around 20 minutes.", "Około 1,5 km, ok. 20 minut.", "Около 1,5 км, примерно 20 минут.", "Circa 1,5 km, circa 20 minuti.") },
+        { mode: "walking", label: L("Walk to Monzio Compagnoni", "Pieszo do Monzio Compagnoni", "Пешком в Monzio Compagnoni", "A piedi da Monzio Compagnoni"), kind: "dest",
+          name: "Monzio Compagnoni, Via Nigoline 98, Adro", id: "ChIJJQDCEqdogUcReYXUXFsGv8s",
+          note: L("About 1.3 km, around 17 minutes.", "Około 1,3 km, ok. 17 minut.", "Около 1,3 км, примерно 17 минут.", "Circa 1,3 km, circa 17 minuti.") },
+        { mode: "walking", label: L("Walk back to Solive", "Pieszo z powrotem do Solive", "Пешком обратно в Solive", "A piedi di nuovo a Solive"), kind: "dest",
+          name: "Cantina Solive, Via Calvarole 15, Corte Franca", id: SOLIVE_ID,
+          note: L("About 0.6 km, around 8 minutes.", "Około 0,6 km, ok. 8 minut.", "Около 0,6 км, примерно 8 минут.", "Circa 0,6 km, circa 8 minuti.") }
+      ],
+      moments: [
+        { time: L("Morning", "Rano", "Утро", "Mattina"),
+          h: L("A walk along the lake in Sarnico", "Spacer nad jeziorem w Sarnico", "Прогулка вдоль озера в Сарнико", "Passeggiata sul lago a Sarnico"),
+          w: L("Sarnico lakefront", "Nabrzeże w Sarnico", "Набережная Сарнико", "Lungolago di Sarnico"),
+          p: L("Views across the water, then lunch in the old town.", "Widoki na wodę, potem obiad w starym mieście.", "Виды на воду, затем обед в старом городе.", "Vista sull'acqua, poi pranzo nel centro storico."),
+          f: L("The river Oglio leaves Lake Iseo right here, at Sarnico, and flows on towards the Po.",
+               "Rzeka Oglio wypływa z jeziora Iseo właśnie tutaj, w Sarnico, i płynie dalej w stronę Padu.",
+               "Река Ольо вытекает из озера Изео именно здесь, в Сарнико, и течёт дальше к По.",
+               "Il fiume Oglio esce dal lago d'Iseo proprio qui, a Sarnico, e prosegue verso il Po.") },
+        { time: L("Afternoon", "Po południu", "После обеда", "Pomeriggio"),
+          h: L("Sparkling wine at I Barisei", "Wino musujące w I Barisei", "Игристое вино в I Barisei", "Bollicine ai Barisei"),
+          w: L("Erbusco", "Erbusco", "Эрбуско", "Erbusco"),
+          p: L("A guided tour of the cellars, then a tasting of Franciacorta.", "Zwiedzanie piwnic z przewodnikiem i degustacja Franciacorty.", "Экскурсия по погребам с гидом и дегустация Франчакорты.", "Visita guidata alle cantine e degustazione di Franciacorta."),
+          f: L("Franciacorta is made by the same slow method as Champagne, with a second fermentation in the bottle.",
+               "Franciacorta powstaje tą samą powolną metodą co szampan, z drugą fermentacją w butelce.",
+               "Франчакорту делают тем же медленным методом, что и шампанское, со вторым брожением прямо в бутылке.",
+               "Il Franciacorta si produce con lo stesso lento metodo dello Champagne, con una seconda fermentazione in bottiglia.") },
+        { time: L("Late afternoon", "Późnym popołudniem", "Ближе к вечеру", "Tardo pomeriggio"),
+          h: L("A tour at Monzio Compagnoni", "Zwiedzanie Monzio Compagnoni", "Экскурсия в Monzio Compagnoni", "Una visita da Monzio Compagnoni"),
+          w: L("Adro", "Adro", "Адро", "Adro"),
+          p: L("The vineyards, the cellars and a tasting with local products.", "Winnice, piwnice i degustacja z lokalnymi produktami.", "Виноградники, погреба и дегустация с местными продуктами.", "I vigneti, le cantine e una degustazione con prodotti locali."),
+          f: L("The name Franciacorta is often linked to the old “franche corti”, courtyards that were free from certain taxes.",
+               "Nazwa Franciacorta bywa łączona ze średniowiecznymi „franche corti”, dziedzińcami zwolnionymi z niektórych podatków.",
+               "Название Франчакорта часто связывают со средневековыми «franche corti» — дворами, освобождёнными от некоторых налогов.",
+               "Il nome Franciacorta viene spesso collegato alle antiche «franche corti», corti esenti da certe tasse.") },
+        { time: L("Evening", "Wieczór", "Вечер", "Sera"),
+          h: L("Dinner at Solive", "Kolacja w Solive", "Ужин в Solive", "Cena a Solive"),
+          w: L("Corte Franca", "Corte Franca", "Корте-Франка", "Corte Franca"),
+          p: L("A family table among the vineyards.", "Rodzinny stół wśród winnic.", "Семейный стол среди виноградников.", "Una tavola di famiglia tra i vigneti.") }
+      ]
+    },
+    {
+      id: "sun", nav: L("Sun", "Ndz", "Вс", "Dom"), num: "13",
+      label: L("Sunday – Day 3", "Niedziela – dzień 3", "Воскресенье – день 3", "Domenica – giorno 3"),
+      title: L("Santa Lucia: the lake, an island and a market", "Santa Lucia: jezioro, wyspa i jarmark", "Святая Лючия: озеро, остров и рождественская ярмарка", "Santa Lucia: il lago, un'isola e un mercatino"),
+      sub: L("Iseo, Monte Isola and the Christmas lights of Brescia.", "Iseo, Monte Isola i bożonarodzeniowe światła Brescii.", "Изео, Монте-Изола и рождественские огни Брешии.", "Iseo, Monte Isola e le luci di Natale di Brescia."),
+      map: { pins: [["solive", "l"], ["iseo", "l"], ["isola", "r"], ["brescia", "l"]],
+             segs: [["solive", "iseo", "drive"], ["iseo", "isola", "ferry"], ["iseo", "brescia", "drive"]],
+             ride: ["solive", "iseo", "brescia"],
+             whole: ["45.6212,9.9884", "45.6576,10.0484", "45.5379,10.2188"] },
+      legs: [
+        { mode: "driving", label: L("To Iseo", "Do Iseo", "В Изео", "A Iseo"), kind: "park",
+          name: "Parcheggio Iseo, Via XX Settembre", id: "ChIJd5hBQlZkgUcRxecllpldlQM",
+          note: L("Paid parking in the town centre. A review says it takes coins only.", "Płatny parking w centrum. Według jednej opinii tylko monety.", "Платная парковка в центре. По одному из отзывов, только монеты.", "Parcheggio a pagamento in centro. Una recensione dice che accetta solo monete.") },
+        { mode: "walking", label: L("To the ferry, Iseo lakefront", "Do promu, nabrzeże w Iseo", "К парому, набережная Изео", "All'imbarco, lungolago di Iseo"), kind: "dest",
+          name: "Lungolago Iseo", id: "ChIJF5Vs4FZkgUcRtyCWTMRRmbA", note: null },
+        { mode: "walking", label: L("Monte Isola ferry stop (Peschiera Maraglio)", "Przystań promowa Monte Isola (Peschiera Maraglio)", "Паромная остановка Монте-Изола (Пескьера-Мараглио)", "Imbarco di Monte Isola (Peschiera Maraglio)"), kind: "dest",
+          name: "M.isola - Peschiera M. PONT.1", id: "ChIJX2lxUVtjgUcR54df4k80jG4", note: null },
+        { mode: "driving", label: L("To Brescia", "Do Brescii", "В Брешию", "A Brescia"), kind: "park",
+          name: "Parcheggio Vittoria, Piazza Vittoria", id: "ChIJtetgAQB3gUcRy9C3zSzjkGI",
+          note: L("Multi-storey car park in the centre, open 24 hours.", "Wielopoziomowy parking w centrum, czynny całą dobę.", "Многоэтажная парковка в центре, открыта круглосуточно.", "Autosilo in centro, aperto 24 ore su 24.") },
+        { mode: "walking", label: L("Apericena at AperiZAK", "Apericena w AperiZAK", "Аперичена в AperiZAK", "Apericena da AperiZAK"), kind: "dest",
+          name: "AperiZAK, Via S. Faustino 62, Brescia", id: "ChIJkVd_Sc13gUcR8qWlxH8pLFw", note: null },
+        { mode: "driving", label: L("Back to Solive", "Z powrotem do Solive", "Обратно в Solive", "Di nuovo a Solive"), kind: "dest",
+          name: "Cantina Solive, Via Calvarole 15, Corte Franca", id: SOLIVE_ID,
+          note: L("Only with a sober driver. Otherwise take a taxi.", "Tylko z trzeźwym kierowcą. W przeciwnym razie taksówka.", "Только с трезвым водителем. Иначе такси.", "Solo con un autista sobrio. Altrimenti si prende un taxi.") }
+      ],
+      moments: [
+        { time: L("Morning", "Rano", "Утро", "Mattina"),
+          h: L("Lakeside walk in Iseo", "Spacer nad jeziorem w Iseo", "Прогулка по набережной Изео", "Passeggiata sul lungolago di Iseo"),
+          w: L("Iseo lakefront", "Nabrzeże w Iseo", "Набережная Изео", "Lungolago di Iseo"),
+          p: L("Coffee by the water and a look at the Christmas market.", "Kawa nad wodą i rzut oka na jarmark bożonarodzeniowy.", "Кофе у воды и взгляд на рождественскую ярмарку.", "Un caffè sull'acqua e uno sguardo al mercatino di Natale."),
+          f: L("December brings Santa Lucia's day. In many parts of Italy, children leave out a plate for her on the night before.",
+               "W grudniu przypada dzień św. Łucji. W wielu częściach Włoch dzieci zostawiają dla niej talerz w noc przed tym dniem.",
+               "В декабре отмечают день святой Лючии. Во многих частях Италии дети оставляют для неё тарелку накануне ночью.",
+               "A dicembre arriva il giorno di Santa Lucia. In molte zone d'Italia i bambini lasciano un piatto per lei la notte prima.") },
+        { time: L("Late morning", "Przed południem", "Ближе к полудню", "Tarda mattinata"),
+          h: L("Across to Monte Isola", "Na wyspę Monte Isola", "На остров Монте-Изола", "Sull'isola di Monte Isola"),
+          w: L("By ferry from Iseo", "Promem z Iseo", "На пароме из Изео", "In traghetto da Iseo"),
+          p: L("No cars on the island, so you walk between the villages and the lake views. Lunch on the island.", "Na wyspie nie ma samochodów, więc spacerujemy między wioskami i punktami widokowymi. Obiad na wyspie.", "На острове нет машин, поэтому мы гуляем между деревнями и смотровыми площадками. Обед на острове.", "Sull'isola non ci sono auto, quindi si cammina tra i paesi e i belvedere. Pranzo sull'isola."),
+          f: L("Monte Isola is the largest inhabited island in a lake in Europe.", "Monte Isola to największa zamieszkana wyspa na jeziorze w Europie.", "Монте-Изола — самый большой обитаемый остров на озере в Европе.", "Monte Isola è la più grande isola abitata di un lago in Europa.") },
+        { time: L("Afternoon", "Po południu", "После обеда", "Pomeriggio"),
+          h: L("Christmas lights in Brescia", "Bożonarodzeniowe światła w Brescii", "Рождественские огни Брешии", "Le luci di Natale a Brescia"),
+          w: L("Piazza Vittoria", "Piazza Vittoria", "Пьяцца Витториа", "Piazza Vittoria"),
+          p: L("Stalls, mulled wine and the market in one of the city's main squares.", "Stragany, grzane wino i jarmark na jednym z głównych placów miasta.", "Прилавки, глинтвейн и ярмарка на одной из главных площадей города.", "Bancarelle, vin brulé e mercatino in una delle piazze principali della città."),
+          f: L("Brescia is known as the “Lioness of Italy” and has Roman ruins in its centre.", "Brescia nazywana jest „Lwicą Włoch” i ma w centrum rzymskie ruiny.", "Брешию называют «Львицей Италии», а в её центре сохранились римские руины.", "Brescia è chiamata la «Leonessa d'Italia» e ha rovine romane nel centro.") },
+        { time: L("Evening", "Wieczór", "Вечер", "Sera"),
+          h: L("Apericena together", "Apericena razem", "Аперичена всей компанией", "Apericena insieme"),
+          w: L("Brescia", "Brescia", "Брешия", "Brescia"),
+          p: L("Drinks and a generous spread of food to end the day.", "Drinki i obfita przekąska na zakończenie dnia.", "Напитки и щедрая закуска, чтобы закончить день.", "Drink e un ricco buffet per chiudere la giornata.") }
+      ]
+    },
+    {
+      id: "mon", nav: L("Mon", "Pn", "Пн", "Lun"), num: "14",
+      label: L("Monday – Day 4", "Poniedziałek – dzień 4", "Понедельник – день 4", "Lunedì – giorno 4"),
+      title: L("Bergamo, and the way home", "Bergamo i droga do domu", "Бергамо и дорога домой", "Bergamo e il ritorno a casa"),
+      sub: L("One last morning in the old town, then goodbyes at the airport.", "Ostatni poranek w starym mieście, potem pożegnania na lotnisku.", "Последнее утро в старом городе, затем прощание в аэропорту.", "Un'ultima mattina nella città vecchia, poi i saluti all'aeroporto."),
+      map: { pins: [["solive", "r"], ["bergamo", "t"], ["orio", "b"]],
+             segs: [["solive", "bergamo", "drive"], ["bergamo", "orio", "drive"]],
+             ride: ["solive", "bergamo", "orio"],
+             whole: ["45.6212,9.9884", "45.6974,9.6680", "45.6690,9.7074"] },
+      legs: [
+        { mode: "driving", label: L("To Bergamo", "Do Bergamo", "В Бергамо", "A Bergamo"), kind: "park",
+          name: "Parcheggio Piazza Libertà, Bergamo", id: "ChIJkQOVDRFRgUcR4Uu4fIaxFIk",
+          note: L("Lower-town car park, between the old town and the centre.", "Parking w dolnym mieście, między starym miastem a centrum.", "Парковка в нижнем городе, между старым городом и центром.", "Parcheggio in città bassa, tra la città vecchia e il centro.") },
+        { mode: "walking", label: L("To the Città Alta funicular", "Do kolejki na Città Alta", "К фуникулёру в Читта-Альта", "Alla funicolare per la Città Alta"), kind: "dest",
+          name: "Funicolare Città Alta", id: "ChIJy6CLs_xRgUcRev6B2nkFqqY", note: null },
+        { mode: "driving", label: L("To Orio al Serio airport", "Na lotnisko Orio al Serio", "В аэропорт Орио-аль-Серио", "All'aeroporto di Orio al Serio"), kind: "dest",
+          name: "Il Caravaggio International Airport", id: "ChIJDYMynm9QgUcRggAD8frHdwE", note: null }
+      ],
+      moments: [
+        { time: L("Morning", "Rano", "Утро", "Mattina"),
+          h: L("The upper town of Bergamo", "Górne miasto Bergamo", "Верхний город Бергамо", "La città alta di Bergamo"),
+          w: L("Città Alta", "Città Alta", "Читта-Альта", "Città Alta"),
+          p: L("Ride the funicular up and walk the old lanes and the ancient walls.", "Wjeżdżamy kolejką i spacerujemy po starych uliczkach i murach.", "Поднимаемся на фуникулёре и гуляем по старым улочкам и древним стенам.", "Si sale in funicolare e si passeggia tra i vicoli e le antiche mura."),
+          f: L("The funicular from the lower town to Città Alta has been running since 1887.", "Kolejka z dolnego miasta do Città Alta kursuje od 1887 roku.", "Фуникулёр от нижнего города до Читта-Альта ходит с 1887 года.", "La funicolare dalla città bassa alla Città Alta funziona dal 1887.") },
+        { time: L("Lunch", "Obiad", "Обед", "Pranzo"),
+          h: L("A last lunch together", "Ostatni wspólny obiad", "Последний общий обед", "Un ultimo pranzo insieme"),
+          w: L("Bergamo", "Bergamo", "Бергамо", "Bergamo"),
+          p: L("A relaxed meal before the goodbyes.", "Spokojny posiłek przed pożegnaniami.", "Спокойная трапеза перед прощанием.", "Un pasto tranquillo prima dei saluti.") },
+        { travel: true, time: L("Afternoon", "Po południu", "После обеда", "Pomeriggio"),
+          h: L("Goodbye at Orio al Serio", "Pożegnanie w Orio al Serio", "Прощание в Орио-аль-Серио", "Saluti a Orio al Serio"),
+          w: L("Airport", "Lotnisko", "Аэропорт", "Aeroporto"),
+          p: L("Some of us fly home from here. The rest drive on.", "Część z nas wraca stąd samolotem do domu. Reszta jedzie dalej samochodami.", "Часть из нас улетает домой отсюда. Остальные едут дальше на машинах.", "Alcuni di noi tornano a casa in aereo da qui. Gli altri proseguono in auto.") }
+      ]
+    }
+  ];
+
+  // More fun facts, from Wikipedia, keyed by day id + moment index.
+  var EXTRA = {
+    fri1: [
+      L("Franciacorta is the only Italian wine that does not have to print its DOCG on the label, a privilege like Champagne's.",
+        "Franciacorta to jedyne włoskie wino, które nie musi podawać DOCG na etykiecie, podobnie jak szampan.",
+        "Франчакорта — единственное итальянское вино, которому не обязательно указывать DOCG на этикетке, как и шампанскому.",
+        "Il Franciacorta è l'unico vino italiano che non deve riportare la DOCG in etichetta, un privilegio come quello dello Champagne."),
+      L("The wine was first called Franciacorta in 1957, when Guido Berlucchi released a white called Pinot di Franciacorta.",
+        "Nazwę Franciacorta wino po raz pierwszy nosiło w 1957 roku, gdy Guido Berlucchi wypuścił białe Pinot di Franciacorta.",
+        "Впервые вино назвали Франчакорта в 1957 году, когда Гвидо Берлукки выпустил белое Pinot di Franciacorta.",
+        "Il vino si è chiamato Franciacorta per la prima volta nel 1957, quando Guido Berlucchi lanciò un bianco chiamato Pinot di Franciacorta.")
+    ],
+    sat0: [
+      L("Sarnico sits at the southern tip of Lake Iseo, about 20 km east of Bergamo. In the local dialect it is called Sàrnech.",
+        "Sarnico leży na południowym krańcu jeziora Iseo, ok. 20 km na wschód od Bergamo. W lokalnym dialekcie nazywa się Sàrnech.",
+        "Сарнико стоит на южной оконечности озера Изео, примерно в 20 км к востоку от Бергамо. На местном диалекте он называется Sàrnech.",
+        "Sarnico si trova all'estremità meridionale del lago d'Iseo, a circa 20 km a est di Bergamo. In dialetto si chiama Sàrnech."),
+      L("Lake Iseo is about 251 m deep at its deepest point.",
+        "Jezioro Iseo ma w najgłębszym miejscu ok. 251 m głębokości.",
+        "Максимальная глубина озера Изео — около 251 м.",
+        "Il lago d'Iseo è profondo circa 251 m nel punto più profondo.")
+    ],
+    sat1: [
+      L("Franciacorta was the first Italian denomination to require the traditional method for its sparkling wines. Since 1995 its DOCG covers only sparkling wine.",
+        "Franciacorta była pierwszą włoską apelacją, która wymagała metody tradycyjnej dla win musujących. Od 1995 roku DOCG obejmuje tylko wina musujące.",
+        "Франчакорта стала первым итальянским наименованием, потребовавшим для игристых вин традиционный метод. С 1995 года DOCG относится только к игристым винам.",
+        "La Franciacorta è stata la prima denominazione italiana a richiedere il metodo tradizionale per le bollicine. Dal 1995 la DOCG riguarda solo gli spumanti."),
+      L("People from Erbusco are called Erbuschesi, and the town has five hamlets: Lovera, Pedergnano, Spina, Villa and Zocco.",
+        "Mieszkańcy Erbusco to Erbuschesi, a miasto ma pięć przysiółków: Lovera, Pedergnano, Spina, Villa i Zocco.",
+        "Жителей Эрбуско называют «эрбускези», в городе пять поселков: Ловера, Педергнано, Спина, Вилла и Дзокко.",
+        "Gli abitanti di Erbusco si chiamano Erbuschesi e il comune ha cinque frazioni: Lovera, Pedergnano, Spina, Villa e Zocco.")
+    ],
+    sat2: [
+      L("Adro appears as “Atro” in a document dated 10 April 822.",
+        "Adro pojawia się jako „Atro” w dokumencie z 10 kwietnia 822 roku.",
+        "Адро встречается как «Atro» в документе от 10 апреля 822 года.",
+        "Adro compare come «Atro» in un documento del 10 aprile 822."),
+      L("In the local dialect, “Laurà per la césa de Ader” means working for free, remembering the volunteers who built the church.",
+        "W miejscowym dialekcie „Laurà per la césa de Ader” znaczy pracować za darmo, na pamiątkę wolontariuszy, którzy budowali kościół.",
+        "На местном диалекте «Laurà per la césa de Ader» значит работать бесплатно — в память о добровольцах, строивших церковь.",
+        "In dialetto «Laurà per la césa de Ader» significa lavorare gratis, a ricordo dei volontari che costruirono la chiesa."),
+      L("Franciacorta Satèn is made only from Chardonnay and/or Pinot bianco, and bottled at lower pressure (5 atmospheres instead of 6), which makes it softer.",
+        "Franciacorta Satèn powstaje tylko z Chardonnay i/lub Pinot bianco i jest butelkowane pod niższym ciśnieniem (5 atmosfer zamiast 6), dzięki czemu jest łagodniejsze.",
+        "Franciacorta Satèn делают только из Шардоне и/или Пино бьянко и разливают под меньшим давлением (5 атмосфер вместо 6), поэтому оно мягче.",
+        "Il Franciacorta Satèn è fatto solo con Chardonnay e/o Pinot bianco e imbottigliato a pressione minore (5 atmosfere invece di 6), per questo è più morbido.")
+    ],
+    sat3: [
+      L("The town hall of Corte Franca is in the village of Timoline, one of its four villages.",
+        "Ratusz Corte Franca znajduje się we wsi Timoline, jednej z czterech wsi gminy.",
+        "Мэрия Корте-Франка находится в деревне Тимолине, одной из четырёх деревень общины.",
+        "Il municipio di Corte Franca si trova a Timoline, una delle sue quattro frazioni."),
+      L("The area was already written “Franzacurta” in Brescia council books in 1277, perhaps from medieval tax-free towns.",
+        "Okolica była już zapisana jako „Franzacurta” w księgach rady Brescii w 1277 roku, być może od średniowiecznych miast zwolnionych z podatków.",
+        "Эта область уже в 1277 году записана как «Franzacurta» в книгах совета Брешии, возможно, от средневековых городов, освобождённых от налогов.",
+        "La zona era già scritta «Franzacurta» nei registri del consiglio di Brescia nel 1277, forse dalle città medievali esenti da tasse."),
+      L("The patron saints of Corte Franca are Cosma and Damiano, celebrated on 26 September.",
+        "Patronami Corte Franca są święci Kosma i Damian, których wspomnienie przypada 26 września.",
+        "Покровители Корте-Франка — святые Косма и Дамиан, их день 26 сентября.",
+        "I patroni di Corte Franca sono i santi Cosma e Damiano, festeggiati il 26 settembre.")
+    ],
+    sun0: [
+      L("Lake Iseo is the fourth-largest lake in Lombardy, about 65 km², and its northern part has been a UNESCO biosphere reserve since 2018.",
+        "Jezioro Iseo jest czwartym co do wielkości jeziorem Lombardii, ok. 65 km², a jego północna część od 2018 roku jest rezerwatem biosfery UNESCO.",
+        "Изео — четвёртое по величине озеро Ломбардии, около 65 км²; его северная часть с 2018 года входит в биосферный заповедник ЮНЕСКО.",
+        "Il lago d'Iseo è il quarto della Lombardia per dimensioni, circa 65 km², e dal 2018 la sua parte nord è riserva della biosfera UNESCO."),
+      L("A road carved into the mountainside circles the whole lake.",
+        "Droga wykuta w zboczu gór okrąża całe jezioro.",
+        "Дорога, прорубленная в склоне гор, огибает всё озеро.",
+        "Una strada scavata nella montagna gira tutto il lago.")
+    ],
+    sun1: [
+      L("At about 4.5 km², Monte Isola is the largest lake island in southern and central Europe.",
+        "Monte Isola, o powierzchni ok. 4,5 km², to największa wyspa jeziorna w południowej i środkowej Europie.",
+        "Монте-Изола площадью около 4,5 км² — самый большой озёрный остров в южной и центральной Европе.",
+        "Con circa 4,5 km², Monte Isola è la più grande isola lacustre dell'Europa meridionale e centrale."),
+      L("Its peak is about 600 m above sea level, roughly 415 m above the lake.",
+        "Jej szczyt wznosi się ok. 600 m n.p.m., czyli ok. 415 m nad jeziorem.",
+        "Вершина поднимается примерно на 600 м над уровнем моря и на 415 м над озером.",
+        "La vetta è a circa 600 m sul mare, circa 415 m sopra il lago."),
+      L("In summer 2016, Christo and Jeanne-Claude's “The Floating Piers” let people walk on the lake for 16 days.",
+        "Latem 2016 roku „The Floating Piers” Christo i Jeanne-Claude pozwoliło chodzić po jeziorze przez 16 dni.",
+        "Летом 2016 года «Плавучие пирсы» Христо и Жан-Клод позволили 16 дней ходить по озеру.",
+        "Nell'estate 2016 «The Floating Piers» di Christo e Jeanne-Claude ha permesso di camminare sul lago per 16 giorni."),
+      L("In 1497 Caterina Cornaro, queen of Cyprus, stayed on the island. Today only mopeds and bicycles are allowed, on a loop road of about 9 km.",
+        "W 1497 roku na wyspie przebywała Caterina Cornaro, królowa Cypru. Dziś wolno tam tylko skutery i rowery, na drodze okrężnej o długości ok. 9 km.",
+        "В 1497 году на острове жила Катерина Корнаро, королева Кипра. Сегодня разрешены только мопеды и велосипеды, по кольцевой дороге около 9 км.",
+        "Nel 1497 sull'isola soggiornò Caterina Cornaro, regina di Cipro. Oggi sono ammessi solo motorini e biciclette, su una strada ad anello di circa 9 km.")
+    ],
+    sun2: [
+      L("Brescia's Roman theatre once held about 15,000 spectators, and the Capitolium temple dates from 73 AD.",
+        "Rzymski teatr w Brescii mieścił kiedyś ok. 15 000 widzów, a świątynia Capitolium pochodzi z 73 r. n.e.",
+        "Римский театр Брешии вмещал около 15 000 зрителей, а храм Капитолий построен в 73 году н. э.",
+        "Il teatro romano di Brescia ospitava circa 15.000 spettatori e il tempio del Capitolium risale al 73 d.C."),
+      L("A bronze winged Victory, hidden in late antiquity, was found under the Capitolium in 1826.",
+        "Brązowa Wiktoria skrzydlata, ukryta w późnej starożytności, została odnaleziona przy Capitolium w 1826 roku.",
+        "Бронзовая крылатая Победа, спрятанная в поздней античности, была найдена у Капитолия в 1826 году.",
+        "Una Vittoria alata di bronzo, nascosta in tarda antichità, fu ritrovata presso il Capitolium nel 1826."),
+      L("The Mille Miglia car race started and ended in Brescia, 1,600 km to Rome and back, from 1927. A museum in the Monastery of S. Eufemia tells its story.",
+        "Wyścig Mille Miglia zaczynał się i kończył w Brescii: 1600 km do Rzymu i z powrotem, od 1927 roku. Jego historię opowiada muzeum w klasztorze S. Eufemia.",
+        "Гонка Mille Miglia начиналась и заканчивалась в Брешии: 1600 км до Рима и обратно, с 1927 года. Её история рассказана в музее в монастыре Сант-Эуфемия.",
+        "La corsa Mille Miglia partiva e arrivava a Brescia, 1.600 km fino a Roma e ritorno, dal 1927. Un museo nel monastero di S. Eufemia ne racconta la storia."),
+      L("Piazza della Vittoria was built in 1927 to 1932 in Art Déco style. Its Torrione INA was Italy's first skyscraper.",
+        "Piazza della Vittoria zbudowano w latach 1927–1932 w stylu Art Déco. Jej Torrione INA był pierwszym włoskim drapaczem chmur.",
+        "Пьяцца делла Витториа построена в 1927–1932 годах в стиле ар-деко. Её Torrione INA стал первым небоскрёбом Италии.",
+        "Piazza della Vittoria fu costruita nel 1927–1932 in stile Art Déco. Il suo Torrione INA fu il primo grattacielo d'Italia."),
+      L("The poet Carducci called Brescia the “Lioness of Italy” after its resistance in the Ten Days of 1849. Its Roman forum and monastery of San Salvatore-Santa Giulia are UNESCO sites since 2011.",
+        "Poeta Carducci nazwał Brescię „Lwicą Włoch” po jej oporze podczas Dziesięciu Dni w 1849 roku. Rzymskie forum i klasztor San Salvatore-Santa Giulia są na liście UNESCO od 2011 roku.",
+        "Поэт Кардуччи назвал Брешию «Львицей Италии» за сопротивление в «Десять дней» 1849 года. Римский форум и монастырь Сан-Сальваторе-Санта-Джулия входят в список ЮНЕСКО с 2011 года.",
+        "Il poeta Carducci chiamò Brescia «Leonessa d'Italia» per la resistenza nelle Dieci Giornate del 1849. Il foro romano e il monastero di San Salvatore-Santa Giulia sono patrimonio UNESCO dal 2011.")
+    ],
+    sun3: [
+      L("In 2012 Franciacorta became the official sparkling wine of Milan Fashion Week.",
+        "W 2012 roku Franciacorta została oficjalnym winem musującym Tygodnia Mody w Mediolanie.",
+        "В 2012 году Франчакорта стала официальным игристым вином Миланской недели моды.",
+        "Nel 2012 il Franciacorta è diventato lo spumante ufficiale della Milano Fashion Week."),
+      L("Calvisano, near Brescia, has a sturgeon farm said to be the world's largest, with about 25 tonnes of caviar a year.",
+        "W Calvisano koło Brescii jest ferma jesiotrów uważana za największą na świecie, z ok. 25 tonami kawioru rocznie.",
+        "В Кальвизано близ Брешии находится ферма осетров, считающаяся крупнейшей в мире, — около 25 тонн икры в год.",
+        "A Calvisano, vicino a Brescia, c'è un allevamento di storioni considerato il più grande del mondo, con circa 25 tonnellate di caviale l'anno.")
+    ],
+    mon0: [
+      L("The Venetian walls around Città Alta have been a UNESCO World Heritage site since 9 July 2017.",
+        "Weneckie mury wokół Città Alta są na liście UNESCO od 9 lipca 2017 roku.",
+        "Венецианские стены вокруг Читта-Альта входят в список ЮНЕСКО с 9 июля 2017 года.",
+        "Le mura venete attorno a Città Alta sono patrimonio UNESCO dal 9 luglio 2017."),
+      L("The Colleoni Chapel is a Renaissance masterpiece next to Santa Maria Maggiore and holds the tomb of Bartolomeo Colleoni.",
+        "Kaplica Colleonich to renesansowe arcydzieło obok Santa Maria Maggiore, z grobem Bartolomea Colleoniego.",
+        "Капелла Коллеони — шедевр Ренессанса рядом с Санта-Мария-Маджоре, в ней гробница Бартоломео Коллеони.",
+        "La Cappella Colleoni è un capolavoro rinascimentale accanto a Santa Maria Maggiore e custodisce la tomba di Bartolomeo Colleoni."),
+      L("The composer Gaetano Donizetti was born in Bergamo in 1797. He wrote almost 70 operas and is buried in Santa Maria Maggiore.",
+        "Kompozytor Gaetano Donizetti urodził się w Bergamo w 1797 roku. Napisał prawie 70 oper i jest pochowany w Santa Maria Maggiore.",
+        "Композитор Гаэтано Доницетти родился в Бергамо в 1797 году. Он написал почти 70 опер и похоронен в Санта-Мария-Маджоре.",
+        "Il compositore Gaetano Donizetti nacque a Bergamo nel 1797. Scrisse quasi 70 opere ed è sepolto in Santa Maria Maggiore."),
+      L("Bergamo is nicknamed the “City of the Thousand”, because many of Garibaldi's volunteers came from here.",
+        "Bergamo nazywane jest „Miastem Tysiąca”, bo wielu ochotników Garibaldiego pochodziło stąd.",
+        "Бергамо называют «Городом тысячи»: отсюда родом многие добровольцы Гарибальди.",
+        "Bergamo è detta «Città dei Mille», perché molti volontari di Garibaldi venivano da qui."),
+      L("The juggler Enrico Rastelli, who died in Bergamo in 1931, has a life-sized statue in his mausoleum.",
+        "Żongler Enrico Rastelli, który zmarł w Bergamo w 1931 roku, ma w swoim mauzoleum naturalnej wielkości posąg.",
+        "У жонглёра Энрико Растелли, умершего в Бергамо в 1931 году, в мавзолее стоит статуя в натуральную величину.",
+        "Il giocoliere Enrico Rastelli, morto a Bergamo nel 1931, ha una statua a grandezza naturale nel suo mausoleo.")
+    ],
+    mon2: [
+      L("Milan Bergamo Airport lies in the municipality of Orio al Serio, whose patron saint is St George (23 April). In Bergamasque the village is called Öre al Sère.",
+        "Lotnisko Milan Bergamo leży w gminie Orio al Serio, której patronem jest św. Jerzy (23 kwietnia). W dialekcie bergamaskim wieś nazywa się Öre al Sère.",
+        "Аэропорт Милан-Бергамо находится в коммуне Орио-аль-Серио, покровитель которой — святой Георгий (23 апреля). На бергамском диалекте деревня называется Öre al Sère.",
+        "L'aeroporto di Milano Bergamo si trova nel comune di Orio al Serio, il cui patrono è san Giorgio (23 aprile). In bergamasco il paese si chiama Öre al Sère."),
+      L("Orio Center, next to the airport, is one of the largest shopping malls in Europe.",
+        "Orio Center, obok lotniska, to jedno z największych centrów handlowych w Europie.",
+        "Orio Center рядом с аэропортом — один из крупнейших торговых центров Европы.",
+        "L'Orio Center, accanto all'aeroporto, è uno dei più grandi centri commerciali d'Europa.")
+    ]
+  };
+
+  // Wine cards: prices and ratings found online in November 2026. Nothing is shown where nothing was found.
+  var VV = "https://www.vivino.com/search/wines?q=";
+  var WINES = {
+    fri: [
+      { winery: "Solive", note: L("The farm's own shop sells its wines. No Vivino rating or online price was found.", "Sklep gospodarstwa sprzedaje własne wina. Nie znaleziono oceny Vivino ani ceny online.", "В магазине фермы продаются её вина. Рейтинг Vivino и цена онлайн не найдены.", "Il negozio della cascina vende i suoi vini. Non sono stati trovati un voto Vivino né un prezzo online."),
+        wines: [{ n: "Solive Franciacorta Brut", price: null, rating: null, url: VV + "solive+franciacorta" }] }
+    ],
+    sat: [
+      { winery: "I Barisei, Erbusco", note: L("Falstaff gave the Sempiterre Brut 92 points. No Vivino rating was found.", "Falstaff ocenił Sempiterre Brut na 92 punkty. Nie znaleziono oceny Vivino.", "Falstaff поставил Sempiterre Brut 92 балла. Рейтинг Vivino не найден.", "Falstaff ha dato 92 punti al Sempiterre Brut. Non è stato trovato un voto Vivino."),
+        wines: [
+          { n: "Sempiterre Brut", price: "€17.50 to €25", rating: null, falstaff: "92", img: "https://bottleofitaly.com/cdn/shop/files/Franciacorta-Brut-Metodo-Classico-DOCG-Sempiterre-I-Barisei-Bottle-of-Italy_grande.jpg?v=1694514457", url: VV + "i+barisei+sempiterre" },
+          { n: "Satèn Millesimato", price: "€25 to €29", rating: null, url: VV + "i+barisei+saten" },
+          { n: "Natura", price: "€31", rating: null, url: VV + "i+barisei+natura" }
+        ] },
+      { winery: "Monzio Compagnoni, Adro", note: L("About 6,500 ratings for the winery on Vivino.", "Winiarnia ma na Vivino ok. 6500 ocen.", "У винодельни на Vivino около 6500 оценок.", "La cantina ha circa 6.500 valutazioni su Vivino."),
+        wines: [
+          { n: "Satèn Millesimato 2020", price: "$44.99", rating: ["4.0", "43"], img: "https://images.vivino.com/thumbs/r1kOf_kSSG6UquBUIRFAIQ_pb_x600.png", url: "https://www.vivino.com/en/monzio-compagnoni-saten-millesimato/w/3084402?year=2020" },
+          { n: "Alla Moda Pas Dosé", price: null, rating: ["3.9", "141"], img: "https://images.vivino.com/thumbs/Y74VeDASRlyCE3W9jGnTlg_150x200.jpg", url: "https://www.vivino.com/en/monzio-compagnoni-franciacorta-alla-moda-pas-dose/w/12518293" },
+          { n: "Cuvée Elementare Brut", price: null, rating: null, img: "https://images.vivino.com/thumbs/tB_uwH1DTzC7zlIqPMmMyQ_pb_x600.png", url: "https://www.vivino.com/en/monzio-compagnoni-cuvee-elementare-franciacorta-brut-bac63/w/6572605" }
+        ] }
+    ]
+  };
+
+  var curDay = "fri";
+  var lang = "en";
+  try {
+    var saved = localStorage.getItem("weekend-lang");
+    if (saved && LANGS.indexOf(saved) >= 0) lang = saved;
+    else {
+      var nav = (navigator.language || "en").slice(0, 2).toLowerCase();
+      if (LANGS.indexOf(nav) >= 0) lang = nav;
+    }
+  } catch (e) {
+    var nav2 = ((navigator && navigator.language) || "en").slice(0, 2).toLowerCase();
+    if (LANGS.indexOf(nav2) >= 0) lang = nav2;
+  }
+
+  function T(obj) { return obj[lang] || obj.en; }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); Object.keys(attrs || {}).forEach(function (k) { e.setAttribute(k, attrs[k]); }); return e; }
+
+  // Lights along the top of the hero
+  var lights = document.getElementById("lights");
+  var COLORS = ["#e8564f", "#f3c969", "#7fd1a0", "#ffffff"];
+  function drawLights() {
+    var w = lights.clientWidth || 360, h = 52;
+    lights.setAttribute("viewBox", "0 0 " + w + " " + h);
+    lights.textContent = "";
+    lights.appendChild(svgEl("path", { d: "M0,8 Q" + (w / 2) + ",56 " + w + ",8" }));
+    var n = Math.max(8, Math.floor(w / 34));
+    for (var i = 0; i < n; i++) {
+      var t = (i + 0.5) / n;
+      var c = svgEl("circle", { cx: (w * t).toFixed(1), cy: (8 + 96 * t * (1 - t) + 6).toFixed(1), r: 5, fill: COLORS[i % COLORS.length], "class": "bulb" });
+      c.style.animationDelay = (i * 0.31).toFixed(2) + "s";
+      lights.appendChild(c);
+    }
+  }
+
+  var hero = document.getElementById("top");
+  function addSnow() {
+    if (reduce) return;
+    hero.style.setProperty("--fall", (hero.offsetHeight + 30) + "px");
+    for (var i = 0; i < 22; i++) {
+      var s = el("span", "flake", "❆");
+      s.style.left = (Math.random() * 100).toFixed(1) + "%";
+      s.style.fontSize = (9 + Math.random() * 13).toFixed(0) + "px";
+      s.style.animationDuration = (7 + Math.random() * 9).toFixed(1) + "s";
+      s.style.animationDelay = (-Math.random() * 12).toFixed(1) + "s";
+      s.style.setProperty("--dx", ((Math.random() - 0.5) * 60).toFixed(0) + "px");
+      hero.appendChild(s);
+    }
+  }
+
+  // Settings page: language and app version
+  var VERSION = "1.2.2";
+  var settingsMsg = null;
+  function langButtons() {
+    var box = el("div", "langs light");
+    box.setAttribute("role", "group");
+    box.setAttribute("aria-label", T(UI.langTitle));
+    LANGS.forEach(function (code) {
+      var b = el("button", null, LABELS[code]);
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(code === lang));
+      b.addEventListener("click", function () { setLang(code); });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function buildSettings() {
+    var sec = el("section", "day");
+    sec.id = "settings";
+    var head = el("div", "day-head");
+    head.appendChild(el("h2", null, T(UI.settings)));
+    sec.appendChild(head);
+    var c1 = el("div", "moment");
+    c1.appendChild(el("div", "time", T(UI.langTitle)));
+    c1.appendChild(langButtons());
+    sec.appendChild(c1);
+    var c2 = el("div", "moment");
+    c2.appendChild(el("div", "time", T(UI.verTitle)));
+    c2.appendChild(el("div", "verbig", "v" + VERSION));
+    var row = el("div", "setrow");
+    var btn = el("button", "act", T(UI.checkBtn));
+    btn.type = "button";
+    settingsMsg = el("span", "setmsg");
+    btn.addEventListener("click", function () {
+      settingsMsg.textContent = T(UI.checking);
+      checkUpdate(true);
+    });
+    row.appendChild(btn);
+    row.appendChild(settingsMsg);
+    c2.appendChild(row);
+    sec.appendChild(c2);
+    return sec;
+  }
+  var newVersion = null;
+  function showUpdate(v) {
+    newVersion = v;
+    document.getElementById("updateMsg").textContent = T(UI.newVer) + " (v" + v + ")";
+    var ub = document.getElementById("updateBtn");
+    ub.textContent = T(UI.updateBtn);
+    document.getElementById("updateBar").hidden = false;
+  }
+  function checkUpdate(manual) {
+    if (!window.fetch) return;
+    fetch("version.json?t=" + Date.now(), { cache: "no-store" })
+      .then(function (r) { if (!r.ok) throw new Error("x"); return r.json(); })
+      .then(function (j) {
+        if (j && j.version && j.version !== VERSION) { showUpdate(j.version); if (manual && settingsMsg) settingsMsg.textContent = T(UI.newVer) + " (v" + j.version + ")"; }
+        else if (manual && settingsMsg) settingsMsg.textContent = T(UI.upToDate);
+      })
+      .catch(function () { if (manual && settingsMsg) settingsMsg.textContent = T(UI.offline); });
+  }
+  function applyUpdate() {
+    var done = function () { location.reload(); };
+    try {
+      var jobs = [];
+      if (window.caches) jobs.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+      if (navigator.serviceWorker) jobs.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+      Promise.all(jobs).then(done, done);
+    } catch (e) { done(); }
+  }
+  function setLang(code) {
+    lang = code;
+    try { localStorage.setItem("weekend-lang", code); } catch (e) { /* storage unavailable */ }
+    renderAll();
+  }
+
+  // Live map (Leaflet + OpenStreetMap). Each day's map starts when its tab is shown.
+  var mapInst = {};
+  function buildMap(map, dayId) {
+    var box = el("div", "map");
+    box.id = "map-" + dayId;
+    box.setAttribute("role", "region");
+    box.setAttribute("aria-label", T(UI.mapTitle));
+    return box;
+  }
+  function initMap(dayId) {
+    var day = DAYS.filter(function (d) { return d.id === dayId; })[0];
+    var box = document.getElementById("map-" + dayId);
+    if (!day || !box || typeof L_ === "undefined") return;
+    if (mapInst[dayId]) { mapInst[dayId].invalidateSize(); return; }
+    var m = L_.map(box, { scrollWheelZoom: false, tap: true });
+    mapInst[dayId] = m;
+    L_.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 18, attribution: "\u00a9 OpenStreetMap" }).addTo(m);
+    var bounds = [];
+    day.map.segs.forEach(function (sg) {
+      var a = P[sg[0]], b = P[sg[1]], kind = sg[2];
+      var style = kind === "drive" ? { color: "#9c2a2a", weight: 4, opacity: .85 }
+                : kind === "walk" ? { color: "#1f4d3a", weight: 4, dashArray: "2 8", opacity: .95 }
+                : { color: "#3c78b4", weight: 4, dashArray: "2 8", opacity: .95 };
+      var line = L_.polyline([[a.lat, a.lng], [b.lat, b.lng]], style).addTo(m);
+      if (kind === "drive" && window.fetch) {
+        fetch("https://router.project-osrm.org/route/v1/driving/" + a.lng + "," + a.lat + ";" + b.lng + "," + b.lat + "?overview=full&geometries=geojson")
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (j && j.routes && j.routes[0]) line.setLatLngs(j.routes[0].geometry.coordinates.map(function (c) { return [c[1], c[0]]; }));
+          }).catch(function () { /* keep the straight line */ });
+      }
+    });
+    day.map.pins.forEach(function (pp) {
+      var p = P[pp[0]];
+      bounds.push([p.lat, p.lng]);
+      var mk = L_.circleMarker([p.lat, p.lng], { radius: p.base ? 9 : 7, color: "#ffffff", weight: 3, fillColor: p.base ? "#9c2a2a" : "#1f4d3a", fillOpacity: 1 }).addTo(m);
+      mk.bindTooltip(p.name, { permanent: true, direction: pp[1] === "l" ? "left" : pp[1] === "t" ? "top" : pp[1] === "b" ? "bottom" : "right", offset: [0, 0] });
+    });
+    m.fitBounds(bounds, { padding: [34, 34], maxZoom: 14 });
+  }
+
+  function mapsLink(leg) {
+    return "https://www.google.com/maps/dir/?api=1&destination=" + encodeURIComponent(leg.name) +
+      "&destination_place_id=" + encodeURIComponent(leg.id) + "&travelmode=" + leg.mode;
+  }
+  function wholeLink(pts) {
+    var o = pts[0], d = pts[pts.length - 1], mid = pts.slice(1, -1);
+    var u = "https://www.google.com/maps/dir/?api=1&origin=" + encodeURIComponent(o) + "&destination=" + encodeURIComponent(d) + "&travelmode=driving";
+    if (mid.length) u += "&waypoints=" + encodeURIComponent(mid.join("|"));
+    return u;
+  }
+
+  function buildMapCard(day) {
+    var card = el("div", "moment mapcard");
+    card.appendChild(el("h3", null, T(UI.mapTitle)));
+    card.appendChild(buildMap(day.map, day.id));
+    var lg = el("div", "legend");
+    var items = [["", UI.legDrive], ["w", UI.legWalk], ["f", UI.legFerry], ["b", UI.legBase]];
+    items.forEach(function (it) {
+      var sp = el("span");
+      sp.appendChild(el("i", it[0]));
+      sp.appendChild(document.createTextNode(T(it[1])));
+      lg.appendChild(sp);
+    });
+    card.appendChild(lg);
+    card.appendChild(el("p", "map-note", T(UI.mapNote)));
+    var legs = el("div", "legs");
+    day.legs.forEach(function (leg) {
+      var row = el("div", "leg");
+      var left = el("div");
+      left.appendChild(el("div", "lt", T(leg.label)));
+      var ln = el("div", "ln");
+      var b = el("b", null, T(leg.kind === "park" ? UI.parking : UI.dest) + ": ");
+      ln.appendChild(b);
+      ln.appendChild(document.createTextNode(leg.name));
+      left.appendChild(ln);
+      row.appendChild(left);
+      var a = el("a", "btn" + (leg.mode === "walking" ? " walkbtn" : ""), T(leg.mode === "walking" ? UI.walkBtn : UI.driveBtn));
+      a.href = mapsLink(leg);
+      a.target = "_blank";
+      a.rel = "noopener";
+      row.appendChild(a);
+      if (leg.note) row.appendChild(el("div", "lnote", T(leg.note)));
+      legs.appendChild(row);
+    });
+    card.appendChild(legs);
+    var wd = el("a", "wholeday", T(UI.whole));
+    wd.href = wholeLink(day.map.whole);
+    wd.target = "_blank";
+    wd.rel = "noopener";
+    card.appendChild(wd);
+    return card;
+  }
+
+  function renderAll() {
+    document.documentElement.lang = HTML_LANG[lang];
+    document.getElementById("kicker").textContent = T(UI.kicker);
+    var h1 = document.getElementById("title");
+    h1.textContent = "";
+    h1.appendChild(document.createTextNode(T(UI.titlePre)));
+    h1.appendChild(el("span", "shimmer", T(UI.titleMid)));
+    h1.appendChild(document.createTextNode(T(UI.titlePost)));
+    document.getElementById("heroP").textContent = T(UI.heroP);
+    document.getElementById("dates").textContent = T(UI.dates);
+    document.getElementById("closeH").textContent = T(UI.closeH);
+    document.getElementById("closeP").textContent = T(UI.closeP);
+    document.getElementById("footP").textContent = T(UI.foot);
+    document.getElementById("daynav").setAttribute("aria-label", T(UI.navLabel));
+    document.title = h1.textContent;
+
+    var nav = document.getElementById("daynav");
+    nav.textContent = "";
+    DAYS.forEach(function (d) {
+      var a = el("a");
+      a.href = "#" + d.id;
+      a.setAttribute("data-day", d.id);
+      a.appendChild(el("span", null, T(d.nav)));
+      a.appendChild(el("b", null, d.num));
+      a.setAttribute("role", "tab");
+      a.addEventListener("click", function (e) { e.preventDefault(); selectDay(d.id, true); });
+      nav.appendChild(a);
+    });
+    var ga = el("a", "gear");
+    ga.href = "#settings";
+    ga.setAttribute("data-day", "settings");
+    ga.setAttribute("role", "tab");
+    ga.setAttribute("aria-label", T(UI.settings));
+    ga.appendChild(el("span", null, ""));
+    ga.appendChild(el("b", null, "\u2699"));
+    ga.addEventListener("click", function (e) { e.preventDefault(); selectDay("settings", true); });
+    nav.appendChild(ga);
+
+    Object.keys(mapInst).forEach(function (k) { try { mapInst[k].remove(); } catch (e) {} });
+    mapInst = {};
+    var root = document.getElementById("days");
+    root.textContent = "";
+    DAYS.forEach(function (d) {
+      var sec = el("section", "day");
+      sec.id = d.id;
+      var head = el("div", "day-head");
+      head.appendChild(el("div", "label", T(d.label)));
+      head.appendChild(el("h2", null, T(d.title)));
+      head.appendChild(el("p", null, T(d.sub)));
+      sec.appendChild(head);
+      sec.appendChild(buildMapCard(d));
+      d.moments.forEach(function (m, mi) {
+        var card = el("div", "moment" + (m.travel ? " travel" : ""));
+        card.appendChild(el("div", "time", T(m.time)));
+        card.appendChild(el("h3", null, T(m.h)));
+        card.appendChild(el("p", "where", T(m.w)));
+        if (m.p) card.appendChild(el("p", null, T(m.p)));
+        var facts = (m.f ? [m.f] : []).concat(EXTRA[d.id + mi] || []);
+        facts.forEach(function (ft) {
+          var f = el("div", "fact");
+          f.appendChild(el("b", null, T(UI.fact)));
+          f.appendChild(el("span", null, T(ft)));
+          card.appendChild(f);
+        });
+        sec.appendChild(card);
+      });
+      if (d.id === "sun") sec.appendChild(buildFerry());
+      (WINES[d.id] || []).forEach(function (w) { sec.appendChild(buildWinery(w)); });
+      root.appendChild(sec);
+    });
+    root.appendChild(buildSettings());
+    document.getElementById("footV").textContent = "v" + VERSION;
+    document.getElementById("updateBtn").textContent = T(UI.updateBtn);
+    if (newVersion) showUpdate(newVersion);
+    collect();
+    selectDay(curDay, false);
+  }
+
+  var FERRY_OUT = ["08:25","09:30","10:00","11:00","11:25","12:00","14:05","14:30","15:00","15:55","16:30","16:50"];
+  var FERRY_BACK = ["09:25","10:23","10:57","11:23","12:25","12:47","14:32","15:27","15:50","16:18","17:13","17:55"];
+  function buildFerry() {
+    var card = el("div", "moment ferrycard");
+    card.appendChild(el("div", "time", T(UI.ferryTitle)));
+    var cols = el("div", "ferrycols");
+    [[UI.ferryOut, FERRY_OUT], [UI.ferryBack, FERRY_BACK]].forEach(function (c) {
+      var col = el("div");
+      col.appendChild(el("h4", null, T(c[0])));
+      var box = el("div", "ftimes");
+      c[1].forEach(function (t) { box.appendChild(el("span", null, t)); });
+      col.appendChild(box);
+      cols.appendChild(col);
+    });
+    card.appendChild(cols);
+    card.appendChild(el("p", "fgap", T(UI.ferryGap)));
+    card.appendChild(el("p", "map-note", T(UI.ferryNote)));
+    var a = el("a", "wholeday", T(UI.ferryPdf));
+    a.href = "https://www.navigazionelagoiseo.it/wp-content/uploads/2026/09/NLI_2026_orari_ita_inverno.pdf";
+    a.target = "_blank"; a.rel = "noopener";
+    card.appendChild(a);
+    return card;
+  }
+
+  function bottleSvg() {
+    var s = svgEl("svg", { "class": "bottle", viewBox: "0 0 54 120", "aria-hidden": "true" });
+    s.appendChild(svgEl("rect", { x: 20, y: 2, width: 14, height: 14, rx: 3, "class": "foil" }));
+    s.appendChild(svgEl("path", { d: "M21,16 H33 V36 C33,46 46,50 46,66 V112 Q46,118 40,118 H14 Q8,118 8,112 V66 C8,50 21,46 21,36 Z", "class": "glass" }));
+    s.appendChild(svgEl("rect", { x: 12, y: 66, width: 30, height: 28, rx: 3, "class": "label" }));
+    return s;
+  }
+  function buildWinery(w) {
+    var card = el("div", "moment winery");
+    card.appendChild(el("div", "time", T(UI.cellars)));
+    card.appendChild(el("h3", null, w.winery));
+    card.appendChild(el("p", "where", T(w.note)));
+    w.wines.forEach(function (wi) {
+      var row = el("div", "wine");
+      if (wi.img) {
+        var im = el("img", "photo");
+        im.src = wi.img; im.alt = wi.n; im.loading = "lazy";
+        im.onerror = function () { im.replaceWith(bottleSvg()); };
+        row.appendChild(im);
+      } else row.appendChild(bottleSvg());
+      var box = el("div");
+      box.appendChild(el("div", "wn", wi.n));
+      var pr = el("div", "row");
+      pr.appendChild(el("b", null, T(UI.price) + ": "));
+      pr.appendChild(document.createTextNode(wi.price || T(UI.noPrice)));
+      box.appendChild(pr);
+      var rt = el("div", "row");
+      rt.appendChild(el("b", null, T(UI.rating) + ": "));
+      if (wi.rating) {
+        rt.appendChild(el("span", "stars", wi.rating[0] + " ★"));
+        rt.appendChild(document.createTextNode(" (" + wi.rating[1] + " " + T(UI.ratingsWord) + ")"));
+      } else rt.appendChild(document.createTextNode(T(UI.noRating)));
+      box.appendChild(rt);
+      if (wi.falstaff) {
+        var fl = el("div", "row");
+        fl.appendChild(el("b", null, T(UI.falstaff) + ": "));
+        fl.appendChild(document.createTextNode(wi.falstaff + " / 100"));
+        box.appendChild(fl);
+      }
+      var a = el("a", "vv", T(UI.seeVivino));
+      a.href = wi.url; a.target = "_blank"; a.rel = "noopener";
+      box.appendChild(a);
+      row.appendChild(box);
+      card.appendChild(row);
+    });
+    card.appendChild(el("p", "wine-note", T(UI.wineNote)));
+    return card;
+  }
+
+  // One tab per day: only the chosen day is shown.
+  function selectDay(id, scroll) {
+    curDay = id;
+    document.querySelectorAll("#days .day").forEach(function (s) { s.classList.toggle("on", s.id === id); });
+    document.querySelectorAll("#daynav a").forEach(function (a) {
+      var on = a.getAttribute("data-day") === id;
+      a.classList.toggle("active", on);
+      a.setAttribute("aria-selected", String(on));
+    });
+    try { history.replaceState(null, "", "#" + id); } catch (e) { /* ignore */ }
+    if (scroll) {
+      var bar = document.getElementById("daynav");
+      var start = journey.getBoundingClientRect().top + window.pageYOffset - bar.offsetHeight - 8;
+      if (window.pageYOffset > start) window.scrollTo({ top: start, behavior: reduce ? "auto" : "smooth" });
+    }
+    setTimeout(function () { initMap(id); }, 60);
+    update();
+  }
+
+  // Journey: fill the line down to the reader's position and light the stops passed.
+  var journey = document.getElementById("journey");
+  var progress = document.getElementById("progress");
+  var stops = [], navLinks = [], days = [];
+  var ticking = false;
+  function collect() {
+    stops = Array.prototype.slice.call(journey.querySelectorAll(".day-head, .moment"));
+    navLinks = Array.prototype.slice.call(document.querySelectorAll("#daynav a"));
+    days = Array.prototype.slice.call(journey.querySelectorAll(".day"));
+  }
+  function update() {
+    ticking = false;
+    if (!days.length) return;
+    var rect = journey.getBoundingClientRect();
+    var vh = window.innerHeight || 700;
+    var head = Math.min(Math.max(vh * 0.62 - rect.top, 0), rect.height - 20);
+    progress.style.height = head + "px";
+    document.body.classList.toggle("past-hero", hero.getBoundingClientRect().bottom < 40);
+    stops.forEach(function (e) {
+      var er = e.getBoundingClientRect();
+      e.classList.toggle("lit", (er.top - rect.top + 22) < head);
+    });
+  }
+  function onScroll() { if (!ticking) { ticking = true; requestAnimationFrame(update); } }
+
+  (function pickDay() {
+    var h = (location.hash || "").slice(1);
+    if (["fri", "sat", "sun", "mon", "settings"].indexOf(h) >= 0) { curDay = h; return; }
+    var now = new Date();
+    var d = Math.floor((now.getTime() - now.getTimezoneOffset() * 60000) / 86400000) - 20798;
+    if (d >= 0 && d <= 3) curDay = ["fri", "sat", "sun", "mon"][d];
+  })();
+  (function splash() {
+    var sp = document.getElementById("splash");
+    document.getElementById("spVer").textContent = "v" + VERSION;
+    function hide() { sp.classList.add("gone"); }
+    sp.addEventListener("click", hide);
+    setTimeout(hide, reduce ? 700 : 1600);
+  })();
+  document.getElementById("updateBtn").addEventListener("click", applyUpdate);
+  checkUpdate(false);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) checkUpdate(false); });
+  setInterval(function () { checkUpdate(false); }, 30 * 60 * 1000);
+  if ("serviceWorker" in navigator && location.protocol === "https:") { try { navigator.serviceWorker.register("sw.js").catch(function () {}); } catch (e) {} }
+  drawLights();
+  addSnow();
+  renderAll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", function () { drawLights(); onScroll(); });
+})();
+</script>
+</body>
+</html>
